@@ -9,7 +9,7 @@ import {
   makeWaterElemental, makeFireElemental, makeEarthElemental,
   makeGhost, makeGrimReaper, makeVampire, makeGhoul, makeGoblin,
 } from "./monsters.js";
-import { createWeapons, IWeapon, WeaponCtx } from "./weapons.js";
+import { createWeapons, IWeapon, WeaponCtx, BOUND } from "./weapons.js";
 // ─── Resolution (pixelated) ───────────────────────────────────────────────────
 const GW = 320, GH = 180;
 
@@ -244,7 +244,6 @@ const _lookTarget = new THREE.Vector3();
 // ─── Game loop ───────────────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 const SPEED = 6;
-const BOUND = 30;
 let prevMoving = false;
 let landSquashTimer = 0;
 let landSquashAmt   = 0; // magnitude captured at moment of stopping (0–1)

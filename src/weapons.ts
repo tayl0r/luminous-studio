@@ -15,7 +15,7 @@ export interface IWeapon {
   update(ctx: WeaponCtx, dt: number, t: number): void;
 }
 
-const BOUND = 30;
+export const BOUND = 30;
 
 function bMat(color: number, emissive: number, ei = 3): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: ei, roughness: 0.4 });
