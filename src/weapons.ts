@@ -246,6 +246,14 @@ class VectorDart implements IWeapon {
       d.age += dt;
       d.mesh.position.addScaledVector(d.vel, dt);
 
+      const pos = d.mesh.position;
+      if (Math.abs(pos.x) > BOUND || Math.abs(pos.z) > BOUND) {
+        d.alive = false;
+        scene.remove(d.mesh);
+        disposeMesh(d.mesh);
+        continue;
+      }
+
       for (const m of monsters) {
         if (d.mesh.position.distanceTo(m.position) < 1.2) {
           flash(m);
