@@ -663,7 +663,7 @@ class PlasmaDropWeapon implements IWeapon {
           transparent: true,
           opacity: 0.6,
         });
-        const pool = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), poolMat);
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(0.8, 16), poolMat);
         pool.rotation.x = -Math.PI / 2;
         pool.position.set(px, 0.02, pz);
         scene.add(pool);
