@@ -241,6 +241,12 @@ window.addEventListener("resize", () => {
 const _camTarget  = new THREE.Vector3();
 const _lookTarget = new THREE.Vector3();
 
+function wrapAngle(a: number): number {
+  while (a >  Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
 // ─── Game loop ───────────────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 const SPEED = 6;
@@ -269,11 +275,7 @@ function animate() {
     player.position.x = Math.max(-BOUND, Math.min(BOUND, player.position.x + dx * SPEED * dt));
     player.position.z = Math.max(-BOUND, Math.min(BOUND, player.position.z + dz * SPEED * dt));
     // Smooth turn: lerp toward target angle, handling ±π wrap-around
-    const tgt = Math.atan2(dx, dz);
-    let dRot = tgt - player.rotation.y;
-    while (dRot >  Math.PI) dRot -= Math.PI * 2;
-    while (dRot < -Math.PI) dRot += Math.PI * 2;
-    player.rotation.y += dRot * Math.min(1, 14 * dt);
+    player.rotation.y += wrapAngle(Math.atan2(dx, dz) - player.rotation.y) * Math.min(1, 14 * dt);
   }
 
   // Squash & stretch — bell-curve envelope: eases in AND out, never snaps
@@ -311,17 +313,13 @@ function animate() {
   eyeMat.emissiveIntensity = 5.5 + Math.sin(t * 2.8) * 1.8;
 
   // Shadow tracks player on the ground
-  shadow.position.x = player.position.x;
-  shadow.position.z = player.position.z;
+  shadow.position.set(player.position.x, 0.01, player.position.z);
 
   // Monsters face player (smooth Y-axis rotation)
   const px = player.position.x, pz = player.position.z;
   for (const m of monsters) {
     const ty = Math.atan2(px - m.position.x, pz - m.position.z);
-    let delta = ty - m.rotation.y;
-    while (delta >  Math.PI) delta -= Math.PI * 2;
-    while (delta < -Math.PI) delta += Math.PI * 2;
-    m.rotation.y += delta * (1 - Math.exp(-6 * dt));
+    m.rotation.y += wrapAngle(ty - m.rotation.y) * (1 - Math.exp(-6 * dt));
   }
 
   // Camera follow (Diablo — fixed angle, smooth lag)
@@ -330,11 +328,9 @@ function animate() {
   _lookTarget.copy(player.position).setY(player.position.y + 1.5);
   camera.lookAt(_lookTarget);
 
-  // Weapon update
-  weapons[activeWeaponIdx].update(weaponCtx, dt, t);
-
-  // Auto-fire (always-on weapons use fireCooldown = -1 and self-tick in update)
+  // Weapon update + auto-fire (always-on weapons use fireCooldown = -1 and self-tick in update)
   const aw = weapons[activeWeaponIdx];
+  aw.update(weaponCtx, dt, t);
   if (aw.fireCooldown > 0) {
     weaponFireTimer -= dt;
     if (weaponFireTimer <= 0) {

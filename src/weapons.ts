@@ -41,11 +41,19 @@ function disposeMesh(mesh: THREE.Mesh) {
   }
 }
 
+function tickCooldowns(map: Map<THREE.Group, number>, dt: number) {
+  for (const [m, t] of map) {
+    const next = t - dt;
+    if (next <= 0) map.delete(m);
+    else map.set(m, next);
+  }
+}
+
 // ─── 1. Photon Slash ─────────────────────────────────────────────────────────
 class PhotonSlash implements IWeapon {
   name = "PHOTON SLASH";
   fireCooldown = 1.35;
-  private active: Array<{ meshL: THREE.Mesh; meshR: THREE.Mesh; age: number }> = [];
+  private active: Array<{ meshL: THREE.Mesh; meshR: THREE.Mesh; age: number; alive: boolean }> = [];
 
   onActivate(_ctx: WeaponCtx) { this.active = []; }
   onDeactivate(ctx: WeaponCtx) {
@@ -79,7 +87,7 @@ class PhotonSlash implements IWeapon {
     meshR.visible = false;
 
     scene.add(meshL, meshR);
-    this.active.push({ meshL, meshR, age: 0 });
+    this.active.push({ meshL, meshR, age: 0, alive: true });
 
     // Immediate hit-scan at spawn positions
     for (const m of monsters) {
@@ -91,7 +99,6 @@ class PhotonSlash implements IWeapon {
   }
 
   update(ctx: WeaponCtx, dt: number, _t: number) {
-    const toRemove: typeof this.active = [];
     for (const e of this.active) {
       e.age += dt;
       const frame = Math.floor(e.age * 30) % 2;
@@ -112,10 +119,10 @@ class PhotonSlash implements IWeapon {
         ctx.scene.remove(e.meshL, e.meshR);
         disposeMesh(e.meshL);
         disposeMesh(e.meshR);
-        toRemove.push(e);
+        e.alive = false;
       }
     }
-    this.active = this.active.filter(e => !toRemove.includes(e));
+    this.active = this.active.filter(e => e.alive);
   }
 }
 
@@ -138,20 +145,13 @@ class HomingSpark implements IWeapon {
     const { scene, player, monsters } = ctx;
     const spawnPos = player.position.clone().add(new THREE.Vector3(0, 1.5, 0));
     const target = nearestMonster(player, monsters);
-
-    let vel: THREE.Vector3;
+    const ry = player.rotation.y;
+    let dir = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
     if (target) {
-      const dir = target.position.clone().sub(spawnPos);
-      if (dir.length() > 0.01) {
-        vel = dir.normalize().multiplyScalar(22);
-      } else {
-        const ry = player.rotation.y;
-        vel = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(22);
-      }
-    } else {
-      const ry = player.rotation.y;
-      vel = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(22);
+      const toTarget = target.position.clone().sub(spawnPos);
+      if (toTarget.length() > 0.01) dir = toTarget.normalize();
     }
+    const vel = dir.multiplyScalar(22);
 
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.2, 8, 6),
@@ -220,11 +220,10 @@ class VectorDart implements IWeapon {
   onFire(ctx: WeaponCtx) {
     const { scene, player, monsters } = ctx;
     const ry = player.rotation.y;
-    const fwdFallback = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
 
     // Aim toward nearest monster; fall back to facing direction
     const nearest = nearestMonster(player, monsters);
-    let dir = fwdFallback;
+    let dir = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
     if (nearest) {
       const toTarget = nearest.position.clone().sub(player.position);
       toTarget.y = 0;
@@ -338,12 +337,7 @@ class OrbitalCore implements IWeapon {
       this.pivot.visible = this.phaseActive;
     }
 
-    // Decrement per-enemy hit cooldowns
-    for (const [m, t] of this.hitCooldowns) {
-      const next = t - dt;
-      if (next <= 0) this.hitCooldowns.delete(m);
-      else this.hitCooldowns.set(m, next);
-    }
+    tickCooldowns(this.hitCooldowns, dt);
 
     // Only check collisions during active phase
     if (this.phaseActive) {
@@ -420,12 +414,7 @@ class LumenAura implements IWeapon {
       this.auraMesh.scale.setScalar(1 + 0.08 * Math.sin(t * 3));
     }
 
-    // Decrement per-enemy cooldowns
-    for (const [m, remaining] of this.enemyCooldowns) {
-      const next = remaining - dt;
-      if (next <= 0) this.enemyCooldowns.delete(m);
-      else this.enemyCooldowns.set(m, next);
-    }
+    tickCooldowns(this.enemyCooldowns, dt);
 
     // Damage monsters in range not on cooldown
     for (const m of ctx.monsters) {
@@ -450,6 +439,7 @@ class StaticStrike implements IWeapon {
     tz: number;
     hitOnce: boolean;
     cylinderDisposed: boolean;
+    alive: boolean;
   }> = [];
 
   onActivate(_ctx: WeaponCtx) { this.active = []; }
@@ -495,7 +485,7 @@ class StaticStrike implements IWeapon {
     flashMesh.visible = false;
 
     scene.add(cylinder, flashMesh);
-    this.active.push({ cylinder, flashMesh, age: 0, tx, tz, hitOnce: false, cylinderDisposed: false });
+    this.active.push({ cylinder, flashMesh, age: 0, tx, tz, hitOnce: false, cylinderDisposed: false, alive: true });
   }
 
   onFire(ctx: WeaponCtx) {
@@ -506,7 +496,6 @@ class StaticStrike implements IWeapon {
 
   update(ctx: WeaponCtx, dt: number, _t: number) {
     const { scene, monsters } = ctx;
-    const toRemove: typeof this.active = [];
 
     for (const e of this.active) {
       e.age += dt;
@@ -541,11 +530,11 @@ class StaticStrike implements IWeapon {
       if (e.age > 0.55) {
         scene.remove(e.flashMesh);
         disposeMesh(e.flashMesh);
-        toRemove.push(e);
+        e.alive = false;
       }
     }
 
-    this.active = this.active.filter(e => !toRemove.includes(e));
+    this.active = this.active.filter(e => e.alive);
   }
 }
 
@@ -592,12 +581,7 @@ class PrismSpike implements IWeapon {
       s.mesh.rotation.y += 3 * dt;
       s.mesh.position.addScaledVector(s.vel, dt);
 
-      // Decrement per-enemy hit cooldowns
-      for (const [m, t] of s.hitCooldowns) {
-        const next = t - dt;
-        if (next <= 0) s.hitCooldowns.delete(m);
-        else s.hitCooldowns.set(m, next);
-      }
+      tickCooldowns(s.hitCooldowns, dt);
 
       const pos = s.mesh.position;
       let bounced = false;
@@ -705,12 +689,7 @@ class PlasmaDropWeapon implements IWeapon {
       p.age += dt;
       const poolMat = p.mesh.material as THREE.MeshBasicMaterial;
 
-      // Decrement per-enemy hit cooldowns
-      for (const [m, t] of p.hitCooldowns) {
-        const next = t - dt;
-        if (next <= 0) p.hitCooldowns.delete(m);
-        else p.hitCooldowns.set(m, next);
-      }
+      tickCooldowns(p.hitCooldowns, dt);
 
       if (p.age < 2.0) {
         // Active damage phase
@@ -763,14 +742,10 @@ class EchoBoomerang implements IWeapon {
     const { scene, player, monsters } = ctx;
     const target = nearestMonster(player, monsters);
     const ry = player.rotation.y;
-    const fwdFallback = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
-
-    let dir: THREE.Vector3;
+    let dir = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
     if (target) {
-      dir = target.position.clone().sub(player.position).normalize();
-      if (dir.length() < 0.01) dir = fwdFallback;
-    } else {
-      dir = fwdFallback;
+      const toTarget = target.position.clone().sub(player.position);
+      if (toTarget.length() > 0.01) dir = toTarget.normalize();
     }
 
     const vel = dir.clone().multiplyScalar(11);
@@ -803,12 +778,7 @@ class EchoBoomerang implements IWeapon {
       b.age += dt;
       b.group.rotation.z += 4 * dt;
 
-      // Decrement per-enemy hit cooldowns
-      for (const [m, t] of b.hitCooldowns) {
-        const next = t - dt;
-        if (next <= 0) b.hitCooldowns.delete(m);
-        else b.hitCooldowns.set(m, next);
-      }
+      tickCooldowns(b.hitCooldowns, dt);
 
       if (b.phase === 'out') {
         b.vel.multiplyScalar(Math.max(0, 1 - 2.5 * dt));
@@ -979,11 +949,7 @@ class KineticFragment implements IWeapon {
       const pos = f.mesh.position;
 
       // Monster collision — reflect (120% collision radius), per-enemy 0.3s cooldown
-      for (const [m, t] of f.hitCooldowns) {
-        const next = t - dt;
-        if (next <= 0) f.hitCooldowns.delete(m);
-        else f.hitCooldowns.set(m, next);
-      }
+      tickCooldowns(f.hitCooldowns, dt);
       for (const m of monsters) {
         if (pos.distanceTo(m.position) < 1.56 && !f.hitCooldowns.has(m)) {
           const normal = pos.clone().sub(m.position).normalize();
@@ -1024,7 +990,7 @@ class SolarSentinel implements IWeapon {
   protected octMesh: THREE.Mesh | null = null;
   protected reticleMesh: THREE.Mesh | null = null;
   protected sentinelTimer = 0;
-  protected blobs: Array<{ mesh: THREE.Mesh; alive: boolean }> = [];
+  protected blobs: Array<{ mesh: THREE.Mesh; velY: number; alive: boolean }> = [];
 
   onActivate(ctx: WeaponCtx) {
     this.orbitAngle = this.startAngle;
@@ -1085,16 +1051,15 @@ class SolarSentinel implements IWeapon {
           bMat(this.color, this.emissive, 4)
         );
         blobMesh.position.set(ox, 2, oz);
-        blobMesh.userData.velY = -8;
         scene.add(blobMesh);
-        this.blobs.push({ mesh: blobMesh, alive: true });
+        this.blobs.push({ mesh: blobMesh, velY: -8, alive: true });
       }
     }
 
     // Update blobs
     for (const b of this.blobs) {
       if (!b.alive) continue;
-      b.mesh.position.y += b.mesh.userData.velY * dt;
+      b.mesh.position.y += b.velY * dt;
       if (b.mesh.position.y <= 0) {
         for (const m of monsters) {
           const d2 = new THREE.Vector2(b.mesh.position.x - m.position.x, b.mesh.position.z - m.position.z).length();
