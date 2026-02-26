@@ -59,9 +59,9 @@ if [ -f "$CLAUDE_CONFIG_DIR/.claude.json" ]; then
   echo "Copied .claude.json into container"
 fi
 
-# Fix ownership (docker cp copies as root)
-docker exec "$CONTAINER_NAME" chown -R node:node /home/node/.claude 2>/dev/null || true
-docker exec "$CONTAINER_NAME" chown node:node /home/node/.claude.json 2>/dev/null || true
+# Fix ownership (docker cp copies files with host UID, need root to chown)
+docker exec -u root "$CONTAINER_NAME" chown -R node:node /home/node/.claude
+docker exec -u root "$CONTAINER_NAME" chown node:node /home/node/.claude.json 2>/dev/null || true
 
 # Attach to the container
 echo "Attaching to container..."
