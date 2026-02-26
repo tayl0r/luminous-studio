@@ -9,6 +9,7 @@ import {
   makeWaterElemental, makeFireElemental, makeEarthElemental,
   makeGhost, makeGrimReaper, makeVampire, makeGhoul, makeGoblin,
 } from "./monsters.js";
+import { createWeapons, IWeapon, WeaponCtx } from "./weapons.js";
 // ─── Resolution (pixelated) ───────────────────────────────────────────────────
 const GW = 320, GH = 180;
 
@@ -205,9 +206,28 @@ for (const [factory, mx, mz] of monsterDefs) {
   monsters.push(m);
 }
 
+// ─── Weapons ─────────────────────────────────────────────────────────────────
+const weaponCtx: WeaponCtx = { scene, player, monsters };
+const weapons: IWeapon[] = createWeapons();
+let activeWeaponIdx = -1;
+let weaponFireTimer = 0;
+const weaponNameEl = document.getElementById("weapon-name")!;
+
+function setActiveWeapon(idx: number) {
+  if (activeWeaponIdx >= 0) weapons[activeWeaponIdx].onDeactivate(weaponCtx);
+  activeWeaponIdx = ((idx % weapons.length) + weapons.length) % weapons.length;
+  weapons[activeWeaponIdx].onActivate(weaponCtx);
+  weaponNameEl.textContent = weapons[activeWeaponIdx].name;
+  weaponFireTimer = 0; // fire immediately on weapon switch
+}
+setActiveWeapon(0);
+
 // ─── Input ───────────────────────────────────────────────────────────────────
 const keys = new Set<string>();
 window.addEventListener("keydown", e => {
+  if (e.key === "q") { setActiveWeapon(activeWeaponIdx - 1); e.preventDefault(); return; }
+  if (e.key === "e") { setActiveWeapon(activeWeaponIdx + 1); e.preventDefault(); return; }
+  if (e.key === " ") { weapons[activeWeaponIdx].onFire(weaponCtx); e.preventDefault(); return; }
   keys.add(e.key.toLowerCase());
   e.preventDefault();
 });
@@ -310,6 +330,48 @@ function animate() {
   camera.position.lerp(_camTarget, 0.12);
   _lookTarget.copy(player.position).setY(player.position.y + 1.5);
   camera.lookAt(_lookTarget);
+
+  // Weapon update
+  weapons[activeWeaponIdx].update(weaponCtx, dt, t);
+
+  // Auto-fire (always-on weapons use fireCooldown = -1 and self-tick in update)
+  const aw = weapons[activeWeaponIdx];
+  if (aw.fireCooldown > 0) {
+    weaponFireTimer -= dt;
+    if (weaponFireTimer <= 0) {
+      aw.onFire(weaponCtx);
+      weaponFireTimer = aw.fireCooldown;
+    }
+  }
+
+  // Monster hit-flash loop
+  for (const m of monsters) {
+    if ((m.userData.flashTimer ?? 0) > 0) {
+      m.userData.flashTimer -= dt;
+      const on = m.userData.flashTimer > 0;
+      m.traverse(c => {
+        if (!(c instanceof THREE.Mesh)) return;
+        if (!c.material) return;
+        const mat = c.material as THREE.MeshStandardMaterial;
+        if (!mat.isMeshStandardMaterial) return;
+        if (on) {
+          if (c.userData.origEI === undefined) {
+            const cloned = mat.clone();
+            c.material = cloned;
+            c.userData.origEI   = cloned.emissiveIntensity;
+            c.userData.origEHex = cloned.emissive.getHex();
+          }
+          (c.material as THREE.MeshStandardMaterial).emissiveIntensity = (c.userData.origEI ?? 0) + 5;
+          (c.material as THREE.MeshStandardMaterial).emissive.setHex(0xffffff);
+        } else {
+          (c.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.origEI ?? 0;
+          (c.material as THREE.MeshStandardMaterial).emissive.setHex(c.userData.origEHex ?? 0);
+          delete c.userData.origEI;
+          delete c.userData.origEHex;
+        }
+      });
+    }
+  }
 
   composer.render();
   labelRenderer.render(scene, camera);
