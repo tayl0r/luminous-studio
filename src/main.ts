@@ -355,19 +355,20 @@ function animate() {
         const mat = c.material as THREE.MeshStandardMaterial;
         if (!mat.isMeshStandardMaterial) return;
         if (on) {
-          if (c.userData.origEI === undefined) {
+          if (c.userData.origMat === undefined) {
             const cloned = mat.clone();
+            c.userData.origMat = c.material; // store reference to original
             c.material = cloned;
-            c.userData.origEI   = cloned.emissiveIntensity;
-            c.userData.origEHex = cloned.emissive.getHex();
           }
-          (c.material as THREE.MeshStandardMaterial).emissiveIntensity = (c.userData.origEI ?? 0) + 5;
+          const orig = c.userData.origMat as THREE.MeshStandardMaterial;
+          (c.material as THREE.MeshStandardMaterial).emissiveIntensity = orig.emissiveIntensity + 5;
           (c.material as THREE.MeshStandardMaterial).emissive.setHex(0xffffff);
         } else {
-          (c.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.origEI ?? 0;
-          (c.material as THREE.MeshStandardMaterial).emissive.setHex(c.userData.origEHex ?? 0);
-          delete c.userData.origEI;
-          delete c.userData.origEHex;
+          if (c.userData.origMat !== undefined) {
+            (c.material as THREE.Material).dispose(); // dispose the clone
+            c.material = c.userData.origMat;
+            delete c.userData.origMat;
+          }
         }
       });
     }
