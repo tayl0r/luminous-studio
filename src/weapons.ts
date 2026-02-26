@@ -346,6 +346,15 @@ class OrbitalCore implements IWeapon {
     for (const m of monsters) {
       if (m.userData.knockVel) {
         m.position.addScaledVector(m.userData.knockVel, dt);
+        // Clamp to arena and zero velocity component on boundary contact
+        if (Math.abs(m.position.x) >= BOUND) {
+          m.position.x = Math.sign(m.position.x) * BOUND;
+          (m.userData.knockVel as THREE.Vector3).x = 0;
+        }
+        if (Math.abs(m.position.z) >= BOUND) {
+          m.position.z = Math.sign(m.position.z) * BOUND;
+          (m.userData.knockVel as THREE.Vector3).z = 0;
+        }
         m.userData.knockVel.multiplyScalar(Math.max(0, 1 - 5 * dt));
         if ((m.userData.knockVel as THREE.Vector3).length() < 0.01) {
           delete m.userData.knockVel;
