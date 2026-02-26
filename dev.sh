@@ -7,6 +7,12 @@ CLAUDE_CONFIG_DIR="$HOME/dev/claude-config"
 CONTAINER_NAME="${PROJECT_NAME}-dev"
 IMAGE_NAME="${PROJECT_NAME}-dev"
 
+# Read port config
+DEV_CONFIG="$PROJECT_DIR/.devcontainer/config.json"
+PORT_START=$(jq -r '.portStart' "$DEV_CONFIG")
+PORT_COUNT=$(jq -r '.portCount' "$DEV_CONFIG")
+PORT_END=$((PORT_START + PORT_COUNT - 1))
+
 # If container is already running, just attach a new shell
 if docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
   echo "Container $CONTAINER_NAME is already running. Attaching..."
@@ -21,17 +27,16 @@ docker build -q -t "$IMAGE_NAME" "$PROJECT_DIR/.devcontainer"
 docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
 
 # Start the container in detached mode so we can copy files in
-# Expose port range 5190-5199 for multiple Vite dev servers
 docker run -d \
   --name "$CONTAINER_NAME" \
   -v "$PROJECT_DIR:/workspaces/$PROJECT_NAME" \
-  -p "5190-5199:5190-5199" \
+  -p "${PORT_START}-${PORT_END}:${PORT_START}-${PORT_END}" \
   -w "/workspaces/$PROJECT_NAME" \
   "$IMAGE_NAME" \
   sleep infinity
 
 echo "Container: $CONTAINER_NAME"
-echo "Ports:     5190-5199 (each worktree picks an unused port)"
+echo "Ports:     ${PORT_START}-${PORT_END} (each worktree picks an unused port)"
 
 # Create .claude dir in container and copy config
 docker exec "$CONTAINER_NAME" mkdir -p /home/node/.claude
