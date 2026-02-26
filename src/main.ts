@@ -327,7 +327,7 @@ function animate() {
 
   // Camera follow (Diablo — fixed angle, smooth lag)
   _camTarget.copy(player.position).add(CAM_OFFSET);
-  camera.position.lerp(_camTarget, 0.12);
+  camera.position.lerp(_camTarget, 1 - Math.exp(-8 * dt));
   _lookTarget.copy(player.position).setY(player.position.y + 1.5);
   camera.lookAt(_lookTarget);
 
