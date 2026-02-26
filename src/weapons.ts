@@ -720,6 +720,7 @@ class EchoBoomerang implements IWeapon {
     phase: 'out' | 'return';
     age: number;
     alive: boolean;
+    hitCooldowns: Map<THREE.Group, number>;
   }> = [];
 
   onActivate(_ctx: WeaponCtx) { this.boomerangs = []; }
@@ -763,6 +764,7 @@ class EchoBoomerang implements IWeapon {
       phase: 'out',
       age: 0,
       alive: true,
+      hitCooldowns: new Map(),
     });
   }
 
@@ -774,20 +776,34 @@ class EchoBoomerang implements IWeapon {
       b.age += dt;
       b.group.rotation.z += 4 * dt;
 
+      // Decrement per-enemy hit cooldowns
+      for (const [m, t] of b.hitCooldowns) {
+        const next = t - dt;
+        if (next <= 0) b.hitCooldowns.delete(m);
+        else b.hitCooldowns.set(m, next);
+      }
+
       if (b.phase === 'out') {
         b.vel.multiplyScalar(Math.max(0, 1 - 2.5 * dt));
         for (const m of monsters) {
-          if (b.group.position.distanceTo(m.position) < 1.2) flash(m);
+          if (b.group.position.distanceTo(m.position) < 1.2 && !b.hitCooldowns.has(m)) {
+            flash(m);
+            b.hitCooldowns.set(m, 0.5);
+          }
         }
         if (b.vel.length() < 0.5) {
           b.phase = 'return';
           b.vel = b.initDir.clone().negate().multiplyScalar(11);
         }
       } else {
-        const mult = Math.min(3, 1 + 2.5 * dt);
-        b.vel.multiplyScalar(mult);
+        // Linear acceleration on return, capped at 18 m/s to prevent tunneling
+        const newSpeed = Math.min(b.vel.length() + 25 * dt, 18);
+        b.vel.setLength(newSpeed);
         for (const m of monsters) {
-          if (b.group.position.distanceTo(m.position) < 1.2) flash(m);
+          if (b.group.position.distanceTo(m.position) < 1.2 && !b.hitCooldowns.has(m)) {
+            flash(m);
+            b.hitCooldowns.set(m, 0.5);
+          }
         }
         // Pass through player and exit — despawn at boundary
         const pos = b.group.position;
