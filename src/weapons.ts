@@ -90,7 +90,7 @@ class PhotonSlash implements IWeapon {
     }
   }
 
-  update(_ctx: WeaponCtx, dt: number, _t: number) {
+  update(ctx: WeaponCtx, dt: number, _t: number) {
     const toRemove: typeof this.active = [];
     for (const e of this.active) {
       e.age += dt;
@@ -109,7 +109,7 @@ class PhotonSlash implements IWeapon {
       }
 
       if (e.age > 0.35) {
-        _ctx.scene.remove(e.meshL, e.meshR);
+        ctx.scene.remove(e.meshL, e.meshR);
         disposeMesh(e.meshL);
         disposeMesh(e.meshR);
         toRemove.push(e);
@@ -405,14 +405,14 @@ class LumenAura implements IWeapon {
 
   onFire(_ctx: WeaponCtx) { /* no-op */ }
 
-  update(ctx: WeaponCtx, _dt: number, t: number) {
+  update(ctx: WeaponCtx, dt: number, t: number) {
     if (this.auraMesh) {
       this.auraMesh.scale.setScalar(1 + 0.08 * Math.sin(t * 3));
     }
 
     // Decrement per-enemy cooldowns
     for (const [m, remaining] of this.enemyCooldowns) {
-      const next = remaining - _dt;
+      const next = remaining - dt;
       if (next <= 0) this.enemyCooldowns.delete(m);
       else this.enemyCooldowns.set(m, next);
     }
