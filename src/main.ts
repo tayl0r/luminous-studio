@@ -322,7 +322,7 @@ function animate() {
     let delta = ty - m.rotation.y;
     while (delta >  Math.PI) delta -= Math.PI * 2;
     while (delta < -Math.PI) delta += Math.PI * 2;
-    m.rotation.y += delta * Math.min(1, 6 * dt);
+    m.rotation.y += delta * (1 - Math.exp(-6 * dt));
   }
 
   // Camera follow (Diablo — fixed angle, smooth lag)
