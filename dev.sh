@@ -21,18 +21,17 @@ docker build -q -t "$IMAGE_NAME" "$PROJECT_DIR/.devcontainer"
 docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
 
 # Start the container in detached mode so we can copy files in
+# Expose port range 5190-5199 for multiple Vite dev servers
 docker run -d \
   --name "$CONTAINER_NAME" \
   -v "$PROJECT_DIR:/workspaces/$PROJECT_NAME" \
-  -p "0:5173" \
+  -p "5190-5199:5190-5199" \
   -w "/workspaces/$PROJECT_NAME" \
   "$IMAGE_NAME" \
   sleep infinity
 
-# Display assigned port
-HOST_PORT=$(docker port "$CONTAINER_NAME" 5173 | head -1 | cut -d: -f2)
 echo "Container: $CONTAINER_NAME"
-echo "Port:      localhost:$HOST_PORT -> 5173"
+echo "Ports:     5190-5199 (each worktree picks an unused port)"
 
 # Create .claude dir in container and copy config
 docker exec "$CONTAINER_NAME" mkdir -p /home/node/.claude
