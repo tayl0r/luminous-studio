@@ -7,8 +7,16 @@ CLAUDE_CONFIG_DIR="$HOME/dev/claude-config"
 CONTAINER_NAME="${PROJECT_NAME}-dev"
 IMAGE_NAME="${PROJECT_NAME}-dev"
 
-# Read port config
+# Read or create port config
 DEV_CONFIG="$PROJECT_DIR/.devcontainer/config.json"
+if [ ! -f "$DEV_CONFIG" ]; then
+  read -rp "Port range start (e.g. 5190): " PORT_START
+  read -rp "Port count [10]: " PORT_COUNT
+  PORT_COUNT="${PORT_COUNT:-10}"
+  mkdir -p "$(dirname "$DEV_CONFIG")"
+  printf '{\n  "portStart": %s,\n  "portCount": %s\n}\n' "$PORT_START" "$PORT_COUNT" > "$DEV_CONFIG"
+  echo "Created $DEV_CONFIG"
+fi
 PORT_START=$(jq -r '.portStart' "$DEV_CONFIG")
 PORT_COUNT=$(jq -r '.portCount' "$DEV_CONFIG")
 PORT_END=$((PORT_START + PORT_COUNT - 1))
