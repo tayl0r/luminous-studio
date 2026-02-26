@@ -3,13 +3,55 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>vs-3d</title>
+    <title>BLOB WORLD</title>
     <style>
-      body { margin: 0; overflow: hidden; }
-      canvas { display: block; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+        background: #06000f;
+        overflow: hidden;
+        width: 100vw;
+        height: 100vh;
+      }
+
+      canvas {
+        /* JS sets width/height/imageRendering */
+      }
+
+      #hud {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: monospace;
+        font-size: 11px;
+        letter-spacing: 2px;
+        color: #00eeff;
+        text-shadow: 0 0 8px #00aaff, 0 0 20px #0066ff;
+        pointer-events: none;
+        white-space: nowrap;
+        text-transform: uppercase;
+      }
+
+      #title {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: monospace;
+        font-size: 14px;
+        letter-spacing: 4px;
+        color: #ff00ff;
+        text-shadow: 0 0 10px #ff00ff, 0 0 30px #aa00cc;
+        pointer-events: none;
+        white-space: nowrap;
+        text-transform: uppercase;
+      }
     </style>
   </head>
   <body>
+    <div id="title">✦ BLOB WORLD ✦</div>
+    <div id="hud">WASD — move</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
