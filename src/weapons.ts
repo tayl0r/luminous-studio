@@ -879,7 +879,8 @@ class NovaArc implements IWeapon {
 
   onFire(ctx: WeaponCtx) {
     const { scene, player } = ctx;
-    // Random horizontal scatter so arc can reach different monsters each fire
+    // Horizontal scatter (intentional Blob World adaptation — VS Axe fires straight up,
+    // but that never reaches static monsters; scatter creates "zones of denial" coverage)
     const vel = new THREE.Vector3(
       (Math.random() - 0.5) * 3,
       6,
