@@ -931,6 +931,7 @@ class KineticFragment implements IWeapon {
     vel: THREE.Vector3;
     age: number;
     alive: boolean;
+    hitCooldowns: Map<THREE.Group, number>;
   }> = [];
 
   onActivate(_ctx: WeaponCtx) { this.frags = []; }
@@ -953,7 +954,7 @@ class KineticFragment implements IWeapon {
     );
     mesh.position.copy(player.position).add(new THREE.Vector3(0, 1, 0));
     scene.add(mesh);
-    this.frags.push({ mesh, vel, age: 0, alive: true });
+    this.frags.push({ mesh, vel, age: 0, alive: true, hitCooldowns: new Map() });
   }
 
   update(ctx: WeaponCtx, dt: number, _t: number) {
@@ -966,12 +967,18 @@ class KineticFragment implements IWeapon {
 
       const pos = f.mesh.position;
 
-      // Monster collision — reflect (120% collision radius)
+      // Monster collision — reflect (120% collision radius), per-enemy 0.3s cooldown
+      for (const [m, t] of f.hitCooldowns) {
+        const next = t - dt;
+        if (next <= 0) f.hitCooldowns.delete(m);
+        else f.hitCooldowns.set(m, next);
+      }
       for (const m of monsters) {
-        if (pos.distanceTo(m.position) < 1.56) {
+        if (pos.distanceTo(m.position) < 1.56 && !f.hitCooldowns.has(m)) {
           const normal = pos.clone().sub(m.position).normalize();
           f.vel.reflect(normal);
           flash(m);
+          f.hitCooldowns.set(m, 0.3);
         }
       }
 
