@@ -346,7 +346,6 @@ function animate() {
       const on = m.userData.flashTimer > 0;
       m.traverse(c => {
         if (!(c instanceof THREE.Mesh)) return;
-        if (!c.material) return;
         const mat = c.material as THREE.MeshStandardMaterial;
         if (!mat.isMeshStandardMaterial) return;
         if (on) {

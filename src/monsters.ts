@@ -389,7 +389,6 @@ export function makeGhost(): THREE.Group {
 export function makeGrimReaper(): THREE.Group {
   const g = new THREE.Group();
   const robeMat = emissiveMat(0x110022, 0x220044, 1.5);
-  const sleeveMat = emissiveMat(0x110022, 0x220044, 1.5);
 
   const robeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 1.0, 2.0, 8), robeMat);
   robeBase.position.y = 1.0;
@@ -401,9 +400,9 @@ export function makeGrimReaper(): THREE.Group {
   );
   skull.position.y = 2.15;
 
-  const leftSleeve = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), sleeveMat);
+  const leftSleeve = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), robeMat);
   leftSleeve.position.set(-0.9, 1.55, 0);
-  const rightSleeve = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), sleeveMat);
+  const rightSleeve = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), robeMat);
   rightSleeve.position.set(0.9, 1.55, 0);
 
   const shaftMat = emissiveMat(0x2a1a00, 0x110800, 1);

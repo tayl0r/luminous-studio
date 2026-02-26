@@ -511,9 +511,7 @@ class StaticStrike implements IWeapon {
           disposeMesh(e.cylinder);
           e.cylinderDisposed = true;
         }
-        if (!e.flashMesh.visible) {
-          e.flashMesh.visible = true;
-        }
+        e.flashMesh.visible = true;
       }
 
       if (e.age > 0.35 && e.age < 0.55) {
