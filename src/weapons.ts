@@ -218,9 +218,19 @@ class VectorDart implements IWeapon {
   }
 
   onFire(ctx: WeaponCtx) {
-    const { scene, player } = ctx;
+    const { scene, player, monsters } = ctx;
     const ry = player.rotation.y;
-    const fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
+    const fwdFallback = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
+
+    // Aim toward nearest monster; fall back to facing direction
+    const nearest = nearestMonster(player, monsters);
+    let dir = fwdFallback;
+    if (nearest) {
+      const toTarget = nearest.position.clone().sub(player.position);
+      toTarget.y = 0;
+      if (toTarget.lengthSq() > 0.0001) dir = toTarget.normalize();
+    }
+
     const spawnPos = player.position.clone().add(new THREE.Vector3(0, 1.2, 0));
 
     const mesh = new THREE.Mesh(
@@ -233,7 +243,7 @@ class VectorDart implements IWeapon {
 
     this.darts.push({
       mesh,
-      vel: fwd.clone().multiplyScalar(28),
+      vel: dir.clone().multiplyScalar(28),
       age: 0,
       alive: true,
     });
