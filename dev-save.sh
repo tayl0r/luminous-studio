@@ -3,20 +3,11 @@ set -euo pipefail
 
 PROJECT_NAME="vs-3d"
 CLAUDE_CONFIG_DIR="$HOME/dev/claude-config"
-
-FEATURE_NAME="${1:-}"
-
-if [ -n "$FEATURE_NAME" ]; then
-  CONTAINER_NAME="${PROJECT_NAME}-${FEATURE_NAME}"
-else
-  CONTAINER_NAME="${PROJECT_NAME}-main"
-fi
+CONTAINER_NAME="${PROJECT_NAME}-dev"
 
 # Check container exists (running or stopped)
 if ! docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
   echo "Error: Container '$CONTAINER_NAME' not found."
-  echo "Available containers:"
-  docker ps -a --format '{{.Names}}' | grep "^${PROJECT_NAME}-" || echo "  (none)"
   exit 1
 fi
 
