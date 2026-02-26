@@ -7,6 +7,12 @@ CLAUDE_CONFIG_DIR="$HOME/dev/claude-config"
 CONTAINER_NAME="${PROJECT_NAME}-dev"
 IMAGE_NAME="${PROJECT_NAME}-dev"
 
+# Read OAuth token for Claude Code auth
+OAUTH_TOKEN_FILE="$CLAUDE_CONFIG_DIR/oauth-token"
+if [ -f "$OAUTH_TOKEN_FILE" ]; then
+  CLAUDE_CODE_OAUTH_TOKEN="$(cat "$OAUTH_TOKEN_FILE")"
+fi
+
 # Read or create port config
 DEV_CONFIG="$PROJECT_DIR/.devcontainer/config.json"
 if [ ! -f "$DEV_CONFIG" ]; then
@@ -35,13 +41,20 @@ docker build -q -t "$IMAGE_NAME" "$PROJECT_DIR/.devcontainer"
 docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
 
 # Start the container in detached mode so we can copy files in
-docker run -d \
-  --name "$CONTAINER_NAME" \
-  -v "$PROJECT_DIR:/workspaces/$PROJECT_NAME" \
-  -p "${PORT_START}-${PORT_END}:${PORT_START}-${PORT_END}" \
-  -w "/workspaces/$PROJECT_NAME" \
-  "$IMAGE_NAME" \
-  sleep infinity
+DOCKER_RUN_ARGS=(
+  -d
+  --name "$CONTAINER_NAME"
+  -v "$PROJECT_DIR:/workspaces/$PROJECT_NAME"
+  -p "${PORT_START}-${PORT_END}:${PORT_START}-${PORT_END}"
+  -w "/workspaces/$PROJECT_NAME"
+)
+if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+  DOCKER_RUN_ARGS+=(-e "CLAUDE_CODE_OAUTH_TOKEN=$CLAUDE_CODE_OAUTH_TOKEN")
+else
+  echo "Warning: CLAUDE_CODE_OAUTH_TOKEN not set — Claude auth may require manual login"
+fi
+
+docker run "${DOCKER_RUN_ARGS[@]}" "$IMAGE_NAME" sleep infinity
 
 echo "Container: $CONTAINER_NAME"
 echo "Ports:     ${PORT_START}-${PORT_END} (each worktree picks an unused port)"

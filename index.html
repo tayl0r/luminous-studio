@@ -47,11 +47,27 @@
         white-space: nowrap;
         text-transform: uppercase;
       }
+
+      #weapon-name {
+        position: fixed;
+        top: 44px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: monospace;
+        font-size: 11px;
+        letter-spacing: 3px;
+        color: #ff88ff;
+        text-shadow: 0 0 8px #ff00ff, 0 0 20px #aa00cc;
+        pointer-events: none;
+        white-space: nowrap;
+        text-transform: uppercase;
+      }
     </style>
   </head>
   <body>
     <div id="title">✦ BLOB WORLD ✦</div>
-    <div id="hud">WASD — move</div>
+    <div id="weapon-name"></div>
+    <div id="hud">WASD — move  |  Q/E — cycle weapon  |  SPACE — fire</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
