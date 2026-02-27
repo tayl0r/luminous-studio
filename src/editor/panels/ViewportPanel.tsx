@@ -27,6 +27,8 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const composerRef = useRef<EffectComposer | null>(null);
   const [activeTab, setActiveTab] = useState<ViewportTab>("scene");
+  const activeTabRef = useRef<ViewportTab>(activeTab);
+  useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
   const [isBaking, setIsBaking] = useState(false);
   const [bakeError, setBakeError] = useState<string | null>(null);
 
@@ -40,6 +42,27 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
   const bakedMeshRef = useRef<THREE.Object3D | null>(null);
   const bakedFrameIdRef = useRef<number>(0);
   const [hasBakedContent, setHasBakedContent] = useState(false);
+
+  // ── Reset baked content when switching prefabs ──────────────────────
+  useEffect(() => {
+    setHasBakedContent(false);
+    setBakeError(null);
+    if (bakedMeshRef.current) {
+      const scene = bakedSceneRef.current;
+      if (scene) scene.remove(bakedMeshRef.current);
+      bakedMeshRef.current.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          if (Array.isArray(child.material)) {
+            child.material.forEach((m) => m.dispose());
+          } else {
+            child.material.dispose();
+          }
+        }
+      });
+      bakedMeshRef.current = null;
+    }
+  }, [store.currentPrefabName]);
 
   // ── beforeunload warning when there are unsaved changes ──────────────
   useEffect(() => {
@@ -134,6 +157,7 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     let frameId = 0;
     function animate() {
       frameId = requestAnimationFrame(animate);
+      if (activeTabRef.current !== "scene") return;
       editorCamera.update();
       selectionManager.tick();
       composer.render();
@@ -238,6 +262,7 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     // Render loop
     function animate() {
       bakedFrameIdRef.current = requestAnimationFrame(animate);
+      if (activeTabRef.current !== "baked") return;
       controls.update();
       composer.render();
     }
@@ -252,6 +277,17 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
       composer.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();
+      if (bakedMeshRef.current) {
+        bakedMeshRef.current.traverse((child) => {
+          if ((child as any).geometry) (child as any).geometry.dispose();
+          if ((child as any).material) {
+            const mat = (child as any).material;
+            if (Array.isArray(mat)) mat.forEach((m: THREE.Material) => m.dispose());
+            else mat.dispose();
+          }
+        });
+        bakedMeshRef.current = null;
+      }
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
