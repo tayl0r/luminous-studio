@@ -79,9 +79,16 @@
 - Basic deserializer in ProjectExplorer for JSON→PrefabNode conversion (Phase 9 builds full PrefabSerializer).
 - 337 tests passing (40 store prefab + 7 explorer tests).
 
+### Phase 9: Persistence (Save/Load) ✅
+- PrefabSerializer.ts — Pure-function serialize/deserialize. Handles missing fields, invalid types, envelope format. No Three.js deps (object creation delegated to store/factory).
+- EditorStore — Added savePrefab() (serialize → API → isDirty=false). Ctrl+S in TransformSystem keyboard handler (prevents browser default).
+- ProjectExplorer — Replaced inline deserializer with PrefabSerializer.deserialize(). Save uses serialize().
+- ViewportPanel — beforeunload warning when isDirty.
+- 374 tests passing (37 new serializer round-trip tests).
+
 ## Current Phase
 
-**Phase 9: Persistence (Save/Load)**
+**Phase 10: Baking Pipeline**
 
 ## Phase Dependency Graph
 
@@ -129,8 +136,8 @@ Phase 1 (Foundation)
 - [x] TransformCommand, PropertyCommand, HierarchyCommand
 - [x] Project Explorer (list, open, create, rename, delete, duplicate)
 - [x] Dirty state indicator
-- [ ] Save/Load (Ctrl+S, PrefabSerializer)
-- [ ] beforeunload warning
+- [x] Save/Load (Ctrl+S, PrefabSerializer)
+- [x] beforeunload warning
 - [ ] Baking pipeline (merge geometries, vertex colors, GLB export)
 - [ ] Baked View tab
 - [ ] Hotkeys (Q/W/E/R/F/Del/Ctrl+D/Ctrl+Z/Ctrl+Y/Ctrl+S)
