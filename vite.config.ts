@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import { readFileSync } from "fs";
 
@@ -10,6 +11,9 @@ export default defineConfig({
     host: true,
     port: devConfig.portStart,
     strictPort: false,
+  },
+  test: {
+    environment: "jsdom",
   },
   build: {
     rollupOptions: {
