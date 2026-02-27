@@ -36,6 +36,12 @@ export class EditorStore {
   /** Undo/redo manager for command pattern. */
   readonly undoManager = new UndoManager();
 
+  /** Name of the currently open prefab (null if none). */
+  currentPrefabName: string | null = null;
+
+  /** True if the scene has unsaved changes. */
+  isDirty: boolean = false;
+
   /** Subscription listeners (for useSyncExternalStore). */
   private listeners: Set<StoreListener> = new Set();
 
@@ -121,6 +127,7 @@ export class EditorStore {
       parentObj.add(obj);
     }
 
+    this.isDirty = true;
     this.notify();
     return node;
   }
@@ -148,6 +155,7 @@ export class EditorStore {
     // Clean up all descendant entries from sceneObjects and selectedIds
     this.cleanupDescendants(removed);
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -193,6 +201,7 @@ export class EditorStore {
       newParentObj.add(obj);
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -209,6 +218,7 @@ export class EditorStore {
       obj.name = name;
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -238,6 +248,7 @@ export class EditorStore {
       parentObj.add(cloneObj);
     }
 
+    this.isDirty = true;
     this.notify();
     return clone;
   }
@@ -336,6 +347,7 @@ export class EditorStore {
       }
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -353,6 +365,7 @@ export class EditorStore {
       obj.material.emissive.set(color);
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -369,6 +382,7 @@ export class EditorStore {
       obj.material.emissiveIntensity = luminance;
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -387,6 +401,7 @@ export class EditorStore {
       obj.material.needsUpdate = true;
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -408,6 +423,7 @@ export class EditorStore {
       obj.geometry = createGeometry(node);
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -458,6 +474,7 @@ export class EditorStore {
       parentObj.add(obj);
     }
 
+    this.isDirty = true;
     this.notify();
     return true;
   }
@@ -488,7 +505,91 @@ export class EditorStore {
     // Clean up all descendant entries from sceneObjects and selectedIds
     this.cleanupDescendants(removed);
 
+    this.isDirty = true;
     this.notify();
     return true;
+  }
+
+  // ── Prefab management ─────────────────────────────────────────────────────
+
+  /** Mark the scene as having unsaved changes. */
+  setDirty(): void {
+    if (this.isDirty) return;
+    this.isDirty = true;
+    this.notify();
+  }
+
+  /** Set the current prefab name (for rename tracking). */
+  setCurrentPrefabName(name: string | null): void {
+    this.currentPrefabName = name;
+    this.notify();
+  }
+
+  /** Clear the entire scene, removing all objects and resetting to a fresh root Transform node. */
+  clearScene(): void {
+    // Remove the existing root from the Three.js scene
+    const oldRoot = this.sceneObjects.get(this.prefabTree.id);
+    if (oldRoot) {
+      this.editorScene.removeObject(oldRoot);
+      disposeObject(oldRoot);
+    }
+
+    // Clear all maps
+    this.sceneObjects.clear();
+    this.selectedIds.clear();
+    this.undoManager.clear();
+
+    // Create fresh root
+    this.prefabTree = {
+      id: crypto.randomUUID(),
+      name: "Root",
+      type: "transform",
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      children: [],
+    };
+
+    const { root, objectMap } = buildSceneGraph(this.prefabTree);
+    this.sceneObjects = objectMap;
+    this.editorScene.addObject(root);
+
+    this.notify();
+  }
+
+  /**
+   * Load a prefab from JSON data. Clears the scene and rebuilds hierarchy from the root node.
+   * This is a basic deserialization — Phase 9 will build the full PrefabSerializer.
+   */
+  loadPrefab(name: string, rootNode: PrefabNode): void {
+    // Remove existing root from Three.js scene
+    const oldRoot = this.sceneObjects.get(this.prefabTree.id);
+    if (oldRoot) {
+      this.editorScene.removeObject(oldRoot);
+      disposeObject(oldRoot);
+    }
+
+    // Clear all maps
+    this.sceneObjects.clear();
+    this.selectedIds.clear();
+    this.undoManager.clear();
+
+    // Set the new tree
+    this.prefabTree = rootNode;
+    this.currentPrefabName = name;
+    this.isDirty = false;
+
+    // Build Three.js scene graph from the loaded tree
+    const { root, objectMap } = buildSceneGraph(this.prefabTree);
+    this.sceneObjects = objectMap;
+    this.editorScene.addObject(root);
+
+    this.notify();
+  }
+
+  /** Create a new empty prefab with the given name. Clears scene and creates root Transform. */
+  newPrefab(name: string): void {
+    this.clearScene();
+    this.currentPrefabName = name;
+    this.isDirty = false;
+    this.notify();
   }
 }
