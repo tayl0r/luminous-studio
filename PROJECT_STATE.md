@@ -35,9 +35,18 @@
 - 70 tests passing (10 new panel tests).
 - Deps added: dockview@^5.0.0.
 
+### Phase 4: Prefab Hierarchy & Primitives ✅
+- types.ts — PrefabNode, PrimitiveType, createDefaultNode() with deep-copied transform arrays.
+- PrimitiveFactory.ts — Creates THREE.Mesh/Group from PrefabNode. All 5 primitives + transform. buildSceneGraph(), applyTransform(), disposeObject().
+- EditorStore.ts — Central state: prefabTree, selectedIds, sceneObjects. Methods: addNode, removeNode, reparentNode (cycle prevention), renameNode, duplicateNode (deep clone with independent arrays). subscribe/getSnapshot as stable arrow fields for useSyncExternalStore.
+- HierarchyPanel.tsx — Recursive tree with expand/collapse, click-to-select, inline rename, drag-and-drop reparenting.
+- ContextMenu.tsx — Reusable right-click menu with submenu support, neon styling.
+- EditorContext extended with editorStore.
+- 133 tests passing (46 EditorStore + 16 PrimitiveFactory + prior).
+
 ## Current Phase
 
-**Phase 4: Prefab Hierarchy & Primitives**
+**Phase 5: Inspector & Property Editing**
 
 ## Phase Dependency Graph
 
@@ -65,11 +74,11 @@ Phase 1 (Foundation)
 - [x] ApiClient (typed fetch wrappers)
 - [x] Dockview panel layout (4 panels)
 - [x] Dark/neon theme for panels
-- [ ] Prefab hierarchy tree UI
-- [ ] Primitive creation (Cube, Sphere, Plane, Pyramid, Column)
-- [ ] Context menu (add, rename, delete, duplicate)
-- [ ] Drag-and-drop reparenting
-- [ ] PrefabNode ↔ Three.js scene sync
+- [x] Prefab hierarchy tree UI
+- [x] Primitive creation (Cube, Sphere, Plane, Pyramid, Column)
+- [x] Context menu (add, rename, delete, duplicate)
+- [x] Drag-and-drop reparenting
+- [x] PrefabNode ↔ Three.js scene sync
 - [ ] Inspector: transform editing (position, rotation, scale)
 - [ ] Inspector: appearance editing (color, luminance, opacity)
 - [ ] Inspector: geometry params editing
@@ -99,7 +108,7 @@ Phase 1 (Foundation)
 |----------|--------|-------|-----------|
 | UI Framework | React (editor only) | Pre-Phase 1 | Complex panel UIs (trees, forms, lists) are much easier with React. Game stays vanilla TS. |
 | Panel Library | dockview (React) | Pre-Phase 1 | Most actively maintained, VSCode-inspired, zero deps, best React docs. ~50KB gzip. |
-| State Management | TBD (Zustand or EventTarget) | Phase 4 | Executor decides based on complexity. Keep it simple. |
+| State Management | Plain class + useSyncExternalStore | Phase 4 | EditorStore is a plain TS class with subscribe/getSnapshot. React components use useSyncExternalStore for reactivity. |
 | Scene/Camera sharing | EditorContext (React context) | Phase 3 | Scene and camera created in Editor.tsx useEffect, shared via React context. Replaced Phase 1's useRef approach. |
 | Resize Strategy | ResizeObserver on viewport container | Phase 3 | Replaced Phase 1's window resize. Handles dockview panel resizing correctly. |
 | Bake endpoint format | `POST /api/bake?name=prefabName` with binary body | Phase 2 | Design doc says name in body, but can't mix JSON + binary. Query param is correct approach. |
@@ -108,6 +117,7 @@ Phase 1 (Foundation)
 ## Known Issues
 
 - `focusOn()` snaps instantly; Phase 11 requires animated tween (~200ms).
+- Reparenting does not preserve world position (preserves local transform). May want to add world-position preservation in a future pass.
 
 ## Notes for Executors
 
