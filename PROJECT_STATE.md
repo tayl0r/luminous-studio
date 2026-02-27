@@ -44,9 +44,17 @@
 - EditorContext extended with editorStore.
 - 133 tests passing (46 EditorStore + 16 PrimitiveFactory + prior).
 
+### Phase 5: Inspector & Property Editing ✅
+- InspectorPanel.tsx — Full property editor: Transform (Vector3Input for pos/rot/scale), Appearance (ColorPicker, Luminance/Opacity sliders), Geometry (type-specific params via GEOMETRY_PARAM_SCHEMA). Multi-select support with per-axis change detection. No stale useMemo.
+- Vector3Input.tsx, NumberInput.tsx (drag-to-scrub), ColorPicker.tsx, Slider.tsx — Reusable input components.
+- EditorStore — Added: toggleSelect, updateTransform (deg→rad), updateColor, updateLuminance, updateOpacity (with material.needsUpdate), updateGeometryParam (dispose+rebuild).
+- PrimitiveFactory — Exported createGeometry(). Cube/plane/pyramid respect geometryParams.
+- types.ts — All primitive types now get default geometryParams on creation.
+- 167 tests passing (34 new property tests).
+
 ## Current Phase
 
-**Phase 5: Inspector & Property Editing**
+**Phase 6: Selection & Transform Controls**
 
 ## Phase Dependency Graph
 
@@ -79,11 +87,11 @@ Phase 1 (Foundation)
 - [x] Context menu (add, rename, delete, duplicate)
 - [x] Drag-and-drop reparenting
 - [x] PrefabNode ↔ Three.js scene sync
-- [ ] Inspector: transform editing (position, rotation, scale)
-- [ ] Inspector: appearance editing (color, luminance, opacity)
-- [ ] Inspector: geometry params editing
-- [ ] Multi-edit support
-- [ ] Reusable input components (Vector3, NumberInput, ColorPicker, Slider)
+- [x] Inspector: transform editing (position, rotation, scale)
+- [x] Inspector: appearance editing (color, luminance, opacity)
+- [x] Inspector: geometry params editing
+- [x] Multi-edit support
+- [x] Reusable input components (Vector3, NumberInput, ColorPicker, Slider)
 - [ ] Click-to-select (raycasting)
 - [ ] Multi-select (Shift/Ctrl+click)
 - [ ] TransformControls gizmo (translate, rotate, scale)
