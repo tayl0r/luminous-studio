@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdir, readdir, readFile, writeFile, rm } from "fs/promises";
-import { join, resolve } from "path";
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { mkdtemp, readdir, readFile, writeFile, rm } from "fs/promises";
+import { join } from "path";
+import { tmpdir } from "os";
 import { IncomingMessage, ServerResponse } from "http";
 import { EventEmitter } from "events";
 import { apiPlugin } from "../api";
@@ -14,12 +15,9 @@ import { apiPlugin } from "../api";
  * We use a temporary directory to avoid contaminating real data.
  */
 
-// We need to override the PREFABS_DIR and BAKED_DIR used by the plugin.
-// Since those are module-level consts, we instead set up a real data/prefabs
-// dir and clean it between tests. The plugin uses resolve("data/prefabs").
-
-const PREFABS_DIR = resolve("data/prefabs");
-const BAKED_DIR = resolve("data/prefabs/baked");
+let PREFABS_DIR: string;
+let BAKED_DIR: string;
+let tmpRoot: string;
 
 /** Create a minimal IncomingMessage-like object. */
 function mockReq(
@@ -70,21 +68,23 @@ function mockRes(): ServerResponse & { _status: number; _headers: Record<string,
   return res;
 }
 
-/** Extract the middleware from the plugin. */
-function getMiddleware(): (req: IncomingMessage, res: ServerResponse, next: () => void) => void {
-  const plugin = apiPlugin();
-  let middleware: ((req: IncomingMessage, res: ServerResponse, next: () => void) => void) | null = null;
+type MiddlewareFn = (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
+
+/** Extract the middleware from the plugin configured with temp dirs. */
+async function getMiddleware(): Promise<MiddlewareFn> {
+  const plugin = apiPlugin({ prefabsDir: PREFABS_DIR, bakedDir: BAKED_DIR });
+  let middleware: MiddlewareFn | null = null;
 
   // Simulate the configureServer call
   const fakeServer = {
     middlewares: {
-      use(fn: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) {
+      use(fn: MiddlewareFn) {
         middleware = fn;
       },
     },
   };
 
-  (plugin as { configureServer: (server: unknown) => void }).configureServer(fakeServer);
+  await (plugin as { configureServer: (server: unknown) => Promise<void> }).configureServer(fakeServer);
 
   if (!middleware) throw new Error("Plugin did not register middleware");
   return middleware;
@@ -92,7 +92,7 @@ function getMiddleware(): (req: IncomingMessage, res: ServerResponse, next: () =
 
 /** Call middleware and wait for it to finish. */
 function callMiddleware(
-  mw: ReturnType<typeof getMiddleware>,
+  mw: MiddlewareFn,
   req: IncomingMessage,
   res: ReturnType<typeof mockRes>,
 ): Promise<{ passedThrough: boolean }> {
@@ -115,21 +115,22 @@ function parseBody(res: ReturnType<typeof mockRes>): unknown {
 }
 
 describe("API Plugin", () => {
-  let mw: ReturnType<typeof getMiddleware>;
+  let mw: MiddlewareFn;
 
   beforeEach(async () => {
-    // Clean and recreate directories before each test
-    await rm(PREFABS_DIR, { recursive: true, force: true });
-    await mkdir(PREFABS_DIR, { recursive: true });
-    await mkdir(BAKED_DIR, { recursive: true });
-    mw = getMiddleware();
+    // Create a fresh temp directory for each test
+    tmpRoot = await mkdtemp(join(tmpdir(), "vs3d-api-test-"));
+    PREFABS_DIR = join(tmpRoot, "prefabs");
+    BAKED_DIR = join(tmpRoot, "prefabs", "baked");
+    // getMiddleware calls configureServer which creates the dirs via ensureDirs
+    mw = await getMiddleware();
   });
 
-  afterEach(async () => {
-    // Clean up test files
-    await rm(PREFABS_DIR, { recursive: true, force: true });
-    await mkdir(PREFABS_DIR, { recursive: true });
-    await mkdir(BAKED_DIR, { recursive: true });
+  afterAll(async () => {
+    // Clean up any remaining temp directories
+    if (tmpRoot) {
+      await rm(tmpRoot, { recursive: true, force: true }).catch(() => {});
+    }
   });
 
   // -------------------------------------------------------------------------
@@ -301,6 +302,22 @@ describe("API Plugin", () => {
       const files = await readdir(PREFABS_DIR);
       expect(files).toContain("new.json");
       expect(files).not.toContain("old.json");
+    });
+
+    it("also renames the baked GLB if it exists", async () => {
+      await writeFile(join(PREFABS_DIR, "hero.json"), '{"x":1}');
+      await writeFile(join(BAKED_DIR, "hero.glb"), Buffer.from([0x67, 0x6c, 0x54, 0x46]));
+
+      const body = JSON.stringify({ oldName: "hero", newName: "champion" });
+      const req = mockReq("POST", "/api/rename", body);
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(200);
+
+      const bakedFiles = await readdir(BAKED_DIR);
+      expect(bakedFiles).toContain("champion.glb");
+      expect(bakedFiles).not.toContain("hero.glb");
     });
 
     it("returns 404 when oldName does not exist", async () => {

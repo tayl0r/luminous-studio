@@ -19,11 +19,10 @@ export class ApiError extends Error {
 /** Throw an {@link ApiError} if the response is not ok. */
 async function assertOk(res: Response): Promise<void> {
   if (!res.ok) {
-    let body: unknown;
-    try {
-      body = await res.json();
-    } catch {
-      body = await res.text().catch(() => null);
+    const text = await res.text().catch(() => null);
+    let body: unknown = text;
+    if (text) {
+      try { body = JSON.parse(text); } catch { /* keep as text */ }
     }
     throw new ApiError(res.status, res.statusText, body);
   }

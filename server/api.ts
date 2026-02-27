@@ -1,10 +1,16 @@
 import { Plugin } from "vite";
-import { mkdir, readdir, readFile, writeFile, rename, unlink } from "fs/promises";
+import { access, constants, mkdir, readdir, readFile, writeFile, rename, unlink } from "fs/promises";
 import { join, resolve } from "path";
 import type { IncomingMessage, ServerResponse } from "http";
 
-const PREFABS_DIR = resolve("data/prefabs");
-const BAKED_DIR = resolve("data/prefabs/baked");
+const DEFAULT_PREFABS_DIR = resolve("data/prefabs");
+const DEFAULT_BAKED_DIR = resolve("data/prefabs/baked");
+
+/** Optional configuration for the API plugin. */
+export interface ApiPluginConfig {
+  prefabsDir?: string;
+  bakedDir?: string;
+}
 
 /** Sanitize a prefab name — must be non-empty, no path separators, no ".." */
 function sanitizeName(name: string | undefined | null): string | null {
@@ -48,28 +54,26 @@ function json(res: ServerResponse, status: number, data: unknown): void {
   res.end(JSON.stringify(data));
 }
 
-/** Check if a file exists by trying to read it. */
+/** Check if a file exists using fs access(). */
 async function fileExists(path: string): Promise<boolean> {
   try {
-    await readFile(path);
+    await access(path, constants.F_OK);
     return true;
   } catch {
     return false;
   }
 }
 
-export function apiPlugin(): Plugin {
+export function apiPlugin(config?: ApiPluginConfig): Plugin {
+  const PREFABS_DIR = config?.prefabsDir ?? DEFAULT_PREFABS_DIR;
+  const BAKED_DIR = config?.bakedDir ?? DEFAULT_BAKED_DIR;
+
   return {
     name: "luminous-studio-api",
-    configureServer(server) {
+    async configureServer(server) {
       // Ensure directories exist on startup
-      const ensureDirs = async () => {
-        await mkdir(PREFABS_DIR, { recursive: true });
-        await mkdir(BAKED_DIR, { recursive: true });
-      };
-      ensureDirs().catch((err) => {
-        console.error("Failed to create data directories:", err);
-      });
+      await mkdir(PREFABS_DIR, { recursive: true });
+      await mkdir(BAKED_DIR, { recursive: true });
 
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
@@ -154,6 +158,14 @@ export function apiPlugin(): Plugin {
             }
             const newPath = join(PREFABS_DIR, `${newName}.json`);
             await rename(oldPath, newPath);
+
+            // Also rename the baked GLB if it exists
+            const oldGlb = join(BAKED_DIR, `${oldName}.glb`);
+            if (await fileExists(oldGlb)) {
+              const newGlb = join(BAKED_DIR, `${newName}.glb`);
+              await rename(oldGlb, newGlb);
+            }
+
             return json(res, 200, { ok: true });
           }
 
