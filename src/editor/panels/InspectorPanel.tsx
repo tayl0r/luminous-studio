@@ -12,15 +12,13 @@ import type { PrefabNode, PrimitiveType } from "../primitives/types";
 export function InspectorPanel(_props: IDockviewPanelProps) {
   const store = useEditorStore();
 
-  // Collect selected nodes
-  const selectedNodes = useMemo(() => {
-    const nodes: PrefabNode[] = [];
-    for (const id of store.selectedIds) {
-      const node = store.findNode(id);
-      if (node) nodes.push(node);
-    }
-    return nodes;
-  }, [store, store.selectedIds]);
+  // Collect selected nodes (computed inline — selectedIds is a mutable Set
+  // whose reference never changes, so useMemo would never recompute)
+  const selectedNodes: PrefabNode[] = [];
+  for (const id of store.selectedIds) {
+    const node = store.findNode(id);
+    if (node) selectedNodes.push(node);
+  }
 
   if (selectedNodes.length === 0) {
     return (
@@ -128,31 +126,37 @@ function TransformSection({
     [nodes, first, isSingle],
   );
 
-  const handlePositionChange = useCallback(
-    (value: [number, number, number]) => {
+  // For multi-select, only update the axis that actually changed so we don't
+  // clobber each node's other axes with the first node's values.
+  const handleTransform = useCallback(
+    (property: "position" | "rotation" | "scale", value: [number, number, number]) => {
+      const ref = nodes[0].transform[property];
       for (const node of nodes) {
-        store.updateTransform(node.id, "position", value);
+        const current = [...node.transform[property]] as [number, number, number];
+        for (let i = 0; i < 3; i++) {
+          if (value[i] !== ref[i]) {
+            current[i] = value[i];
+          }
+        }
+        store.updateTransform(node.id, property, current);
       }
     },
     [nodes, store],
+  );
+
+  const handlePositionChange = useCallback(
+    (value: [number, number, number]) => handleTransform("position", value),
+    [handleTransform],
   );
 
   const handleRotationChange = useCallback(
-    (value: [number, number, number]) => {
-      for (const node of nodes) {
-        store.updateTransform(node.id, "rotation", value);
-      }
-    },
-    [nodes, store],
+    (value: [number, number, number]) => handleTransform("rotation", value),
+    [handleTransform],
   );
 
   const handleScaleChange = useCallback(
-    (value: [number, number, number]) => {
-      for (const node of nodes) {
-        store.updateTransform(node.id, "scale", value);
-      }
-    },
-    [nodes, store],
+    (value: [number, number, number]) => handleTransform("scale", value),
+    [handleTransform],
   );
 
   return (

@@ -345,6 +345,7 @@ export class EditorStore {
     if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
       obj.material.opacity = opacity;
       obj.material.transparent = opacity < 1;
+      obj.material.needsUpdate = true;
     }
 
     this.notify();

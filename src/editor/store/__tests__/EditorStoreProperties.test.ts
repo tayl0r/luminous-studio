@@ -283,13 +283,15 @@ describe("EditorStore — property update methods", () => {
       expect(mesh.geometry).toBeInstanceOf(THREE.SphereGeometry);
     });
 
-    it("creates geometryParams if not previously set", () => {
+    it("all primitive types have default geometryParams", () => {
       const store = createStore();
-      const node = addCube(store);
-      expect(node.geometryParams).toBeUndefined();
-      store.updateGeometryParam(node.id, "width", 2);
-      expect(node.geometryParams).toBeDefined();
-      expect(node.geometryParams!.width).toBe(2);
+      const cube = addCube(store);
+      expect(cube.geometryParams).toBeDefined();
+      expect(cube.geometryParams!.width).toBe(1);
+      expect(cube.geometryParams!.height).toBe(1);
+      expect(cube.geometryParams!.depth).toBe(1);
+      store.updateGeometryParam(cube.id, "width", 2);
+      expect(cube.geometryParams!.width).toBe(2);
     });
 
     it("works for column params", () => {

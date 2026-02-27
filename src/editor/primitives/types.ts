@@ -68,8 +68,14 @@ export function createDefaultNode(type: NodeType, name?: string): PrefabNode {
     node.opacity = 1;
   }
 
-  if (type === "sphere") {
+  if (type === "cube") {
+    node.geometryParams = { width: 1, height: 1, depth: 1 };
+  } else if (type === "sphere") {
     node.geometryParams = { segments: 16 };
+  } else if (type === "plane") {
+    node.geometryParams = { width: 1, height: 1 };
+  } else if (type === "pyramid") {
+    node.geometryParams = { radius: 0.5, height: 1 };
   } else if (type === "column") {
     node.geometryParams = { radiusTop: 0.3, radiusBottom: 0.3, height: 1, segments: 12 };
   }
