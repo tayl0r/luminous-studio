@@ -91,9 +91,17 @@
 - ViewportPanel — Baked tab with separate scene/renderer/camera/bloom. GLTFLoader for .glb display. Bake button (disabled during bake). Render loops gated on active tab (no dual rendering). Baked content resets on prefab switch. Full mesh disposal on unmount.
 - 401 tests passing (27 new baking pipeline tests).
 
+### Phase 11: Hotkeys & Polish ✅
+- HotkeyManager.ts — Centralized keyboard handler. All hotkeys: Q/W/E/R (tool modes), F (focus), Ctrl+D (duplicate), Delete/Backspace (delete), Ctrl+Z/Y (undo/redo), Ctrl+S (save), Space (transform space toggle). Input field guard.
+- EditorCamera — focusOn() now animates over 200ms with quadratic ease-out. Cancels previous animation on re-invocation.
+- ViewportPanel — Toolbar (Q/W/E/R buttons, SNAP toggle, GRID toggle), status bar (tool mode, snap state, selection count), empty state message, save spinner (wired to store.isSaving).
+- EditorStore — Added isSaving observable for save spinner feedback.
+- TransformSystem — Removed old handleKeyDown (consolidated into HotkeyManager).
+- 428 tests passing (32 HotkeyManager + animation tests, -7 removed TransformSystem keyboard tests).
+
 ## Current Phase
 
-**Phase 11: Hotkeys & Polish**
+**All phases complete. ✅**
 
 ## Phase Dependency Graph
 
@@ -145,9 +153,9 @@ Phase 1 (Foundation)
 - [x] beforeunload warning
 - [x] Baking pipeline (merge geometries, vertex colors, GLB export)
 - [x] Baked View tab
-- [ ] Hotkeys (Q/W/E/R/F/Del/Ctrl+D/Ctrl+Z/Ctrl+Y/Ctrl+S)
-- [ ] Focus camera (F key)
-- [ ] Viewport toolbar + status bar
+- [x] Hotkeys (Q/W/E/R/F/Del/Ctrl+D/Ctrl+Z/Ctrl+Y/Ctrl+S)
+- [x] Focus camera (F key)
+- [x] Viewport toolbar + status bar
 
 ## Architecture Decisions
 
