@@ -5,6 +5,8 @@ import type { EditorCamera } from "../scene/EditorCamera";
 import type { EditorStore } from "../store/EditorStore";
 import type { ToolMode } from "../store/EditorStore";
 import type { SnapManager } from "./SnapManager";
+import { TransformCommand, snapshotTransform } from "../commands/TransformCommand";
+import type { TransformSnapshot } from "../commands/TransformCommand";
 
 // ─── TransformSystem — wraps TransformControls with multi-select pivot ──────
 
@@ -34,6 +36,9 @@ export class TransformSystem {
     originalRotation: THREE.Euler;
     originalScale: THREE.Vector3;
   }> = [];
+
+  /** Captured transforms at drag start, keyed by node ID. */
+  private dragBeforeSnapshots: Map<string, TransformSnapshot> = new Map();
 
   /** Bound event handlers for cleanup. */
   private onDraggingChanged: ((event: any) => void) | null = null;
@@ -67,13 +72,39 @@ export class TransformSystem {
     // Disable OrbitControls while dragging gizmo
     this.onDraggingChanged = (event: any) => {
       if (event.value) {
+        // Drag start: capture before-state for all selected objects
         this.editorCamera.disable();
+        this.dragBeforeSnapshots.clear();
+        for (const id of this.store.selectedIds) {
+          const snap = snapshotTransform(this.store, id);
+          if (snap) {
+            this.dragBeforeSnapshots.set(id, snap);
+          }
+        }
       } else {
         this.editorCamera.enable();
         // Clean up pivot first (reparent back to original parents preserving world transform)
         this.destroyPivot();
         // Then sync transforms to store (now reading correct local transforms)
         this.syncTransformsToStore();
+
+        // Drag end: create TransformCommand with before/after states
+        if (this.dragBeforeSnapshots.size > 0) {
+          const entries = [];
+          for (const [id, before] of this.dragBeforeSnapshots) {
+            const after = snapshotTransform(this.store, id);
+            if (after) {
+              entries.push({ id, before, after });
+            }
+          }
+          if (entries.length > 0) {
+            // Push directly to undo stack (execute already happened via gizmo drag)
+            const cmd = new TransformCommand(this.store, entries);
+            this.store.undoManager.pushExecuted(cmd);
+          }
+          this.dragBeforeSnapshots.clear();
+        }
+
         // Re-attach gizmo (creates new pivot if multi-select still active)
         this.attachToSelection();
       }
@@ -291,11 +322,30 @@ export class TransformSystem {
     this.store.updateTransform(id, "scale", [scl.x, scl.y, scl.z]);
   }
 
-  /** Handle keyboard shortcuts for tool mode switching. */
+  /** Handle keyboard shortcuts for tool mode switching and undo/redo. */
   handleKeyDown(event: KeyboardEvent): void {
     // Ignore if typing in an input field
     const target = event.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+      return;
+    }
+
+    // Undo/Redo shortcuts
+    const isCtrlOrMeta = event.ctrlKey || event.metaKey;
+    if (isCtrlOrMeta && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) {
+        this.store.redo();
+      } else {
+        this.store.undo();
+      }
+      this.attachToSelection();
+      return;
+    }
+    if (isCtrlOrMeta && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      this.store.redo();
+      this.attachToSelection();
       return;
     }
 

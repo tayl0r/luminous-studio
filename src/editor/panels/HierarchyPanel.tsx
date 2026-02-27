@@ -4,6 +4,7 @@ import { useEditorStore } from "../EditorContext";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import type { PrefabNode, NodeType } from "../primitives/types";
 import { CREATABLE_TYPES, NODE_TYPE_LABELS } from "../primitives/types";
+import { AddNodeCommand, DeleteNodeCommand, DuplicateNodeCommand, ReparentNodeCommand } from "../commands/HierarchyCommand";
 
 // ─── HierarchyPanel — recursive tree view of the prefab hierarchy ───────────
 
@@ -39,7 +40,8 @@ export function HierarchyPanel(_props: IDockviewPanelProps) {
         label: NODE_TYPE_LABELS[type],
         action: () => {
           const parentId = nodeId ?? store.prefabTree.id;
-          store.addNode(parentId, type);
+          const cmd = new AddNodeCommand(store, parentId, type);
+          store.executeCommand(cmd);
         },
       }));
 
@@ -57,11 +59,17 @@ export function HierarchyPanel(_props: IDockviewPanelProps) {
         },
         {
           label: "Duplicate",
-          action: () => store.duplicateNode(nodeId),
+          action: () => {
+            const cmd = new DuplicateNodeCommand(store, nodeId);
+            store.executeCommand(cmd);
+          },
         },
         {
           label: "Delete",
-          action: () => store.removeNode(nodeId),
+          action: () => {
+            const cmd = new DeleteNodeCommand(store, nodeId);
+            store.executeCommand(cmd);
+          },
         },
       ];
     },
@@ -137,7 +145,8 @@ function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId
       e.stopPropagation();
       const draggedId = e.dataTransfer.getData("text/plain");
       if (draggedId && draggedId !== node.id) {
-        store.reparentNode(draggedId, node.id);
+        const cmd = new ReparentNodeCommand(store, draggedId, node.id);
+        store.executeCommand(cmd);
       }
     },
     [node.id, store],

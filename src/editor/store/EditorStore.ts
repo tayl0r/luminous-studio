@@ -3,6 +3,8 @@ import type { EditorScene } from "../scene/EditorScene";
 import type { PrefabNode, NodeType } from "../primitives/types";
 import { createDefaultNode } from "../primitives/types";
 import { createObject3D, createGeometry, disposeObject, buildSceneGraph } from "../primitives/PrimitiveFactory";
+import { UndoManager } from "./UndoManager";
+import type { ICommand } from "../commands/ICommand";
 
 // ─── EditorStore — central state for the prefab hierarchy ───────────────────
 
@@ -30,6 +32,9 @@ export class EditorStore {
 
   /** Transform space: world or local axes. */
   transformSpace: TransformSpace = "world";
+
+  /** Undo/redo manager for command pattern. */
+  readonly undoManager = new UndoManager();
 
   /** Subscription listeners (for useSyncExternalStore). */
   private listeners: Set<StoreListener> = new Set();
@@ -402,6 +407,86 @@ export class EditorStore {
       obj.geometry.dispose();
       obj.geometry = createGeometry(node);
     }
+
+    this.notify();
+    return true;
+  }
+
+  // ── Undo / Redo API ──────────────────────────────────────────────────────
+
+  /** Execute a command through the undo manager. */
+  executeCommand(cmd: ICommand): void {
+    this.undoManager.execute(cmd);
+  }
+
+  /** Undo the last command. */
+  undo(): boolean {
+    return this.undoManager.undo();
+  }
+
+  /** Redo the last undone command. */
+  redo(): boolean {
+    return this.undoManager.redo();
+  }
+
+  // ── Undo-support helpers ─────────────────────────────────────────────────
+
+  /**
+   * Restore a previously removed PrefabNode (and its subtree) under a parent.
+   * Rebuilds Three.js objects for the entire subtree.
+   * Used by HierarchyCommand undo to re-add deleted nodes.
+   */
+  restoreNode(parentId: string, node: PrefabNode, insertionIndex?: number): boolean {
+    const parent = this.findNode(parentId);
+    if (!parent) return false;
+
+    // Insert at original index or append
+    if (insertionIndex !== undefined && insertionIndex >= 0 && insertionIndex <= parent.children.length) {
+      parent.children.splice(insertionIndex, 0, node);
+    } else {
+      parent.children.push(node);
+    }
+
+    // Build Three.js objects for the subtree
+    const { root: obj, objectMap } = buildSceneGraph(node);
+    for (const [nid, o] of objectMap) {
+      this.sceneObjects.set(nid, o);
+    }
+
+    const parentObj = this.sceneObjects.get(parentId);
+    if (parentObj) {
+      parentObj.add(obj);
+    }
+
+    this.notify();
+    return true;
+  }
+
+  /**
+   * Remove a node from the tree and Three.js scene without disposing its resources.
+   * Used by HierarchyCommand undo of add/duplicate — the node data is kept for potential redo.
+   */
+  removeNodeKeepData(id: string): boolean {
+    if (id === this.prefabTree.id) return false;
+
+    const parent = this.findParent(id);
+    if (!parent) return false;
+
+    const idx = parent.children.findIndex((c) => c.id === id);
+    if (idx === -1) return false;
+
+    // Remove from tree
+    const [removed] = parent.children.splice(idx, 1);
+
+    // Remove from Three.js scene (dispose since we'll rebuild on redo)
+    const obj = this.sceneObjects.get(id);
+    if (obj) {
+      obj.removeFromParent();
+      disposeObject(obj);
+    }
+
+    // Clean up all descendant entries from sceneObjects and selectedIds
+    this.cleanupDescendants(removed);
 
     this.notify();
     return true;

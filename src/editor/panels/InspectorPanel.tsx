@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import { useEditorStore } from "../EditorContext";
 import { Vector3Input } from "../components/Vector3Input";
@@ -6,6 +6,10 @@ import { NumberInput } from "../components/NumberInput";
 import { ColorPicker } from "../components/ColorPicker";
 import { Slider } from "../components/Slider";
 import type { PrefabNode, PrimitiveType } from "../primitives/types";
+import { TransformCommand, snapshotTransform } from "../commands/TransformCommand";
+import type { TransformSnapshot } from "../commands/TransformCommand";
+import { PropertyCommand } from "../commands/PropertyCommand";
+import type { PropertyEntry, PropertyType } from "../commands/PropertyCommand";
 
 // ─── InspectorPanel — displays and edits selected node properties ────────────
 
@@ -97,6 +101,10 @@ function TransformSection({
   const isSingle = nodes.length === 1;
   const first = nodes[0];
 
+  // Before-state snapshots for batching continuous scrubbing into one undo step
+  const beforeSnapshotsRef = useRef<Map<string, TransformSnapshot> | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Compute mixed state for each vector component
   const posMixed = useMemo(
     () =>
@@ -126,10 +134,37 @@ function TransformSection({
     [nodes, first, isSingle],
   );
 
+  const flushTransformCommand = useCallback(() => {
+    if (!beforeSnapshotsRef.current) return;
+    const entries = [];
+    for (const [id, before] of beforeSnapshotsRef.current) {
+      const after = snapshotTransform(store, id);
+      if (after) {
+        entries.push({ id, before, after });
+      }
+    }
+    if (entries.length > 0) {
+      const cmd = new TransformCommand(store, entries);
+      store.undoManager.pushExecuted(cmd);
+    }
+    beforeSnapshotsRef.current = null;
+  }, [store]);
+
   // For multi-select, only update the axis that actually changed so we don't
   // clobber each node's other axes with the first node's values.
   const handleTransform = useCallback(
     (property: "position" | "rotation" | "scale", value: [number, number, number]) => {
+      // Capture before state on first change in a batch
+      if (!beforeSnapshotsRef.current) {
+        beforeSnapshotsRef.current = new Map();
+        for (const node of nodes) {
+          const snap = snapshotTransform(store, node.id);
+          if (snap) {
+            beforeSnapshotsRef.current.set(node.id, snap);
+          }
+        }
+      }
+
       const ref = nodes[0].transform[property];
       for (const node of nodes) {
         const current = [...node.transform[property]] as [number, number, number];
@@ -140,8 +175,14 @@ function TransformSection({
         }
         store.updateTransform(node.id, property, current);
       }
+
+      // Debounce: flush after 500ms of inactivity
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(flushTransformCommand, 500);
     },
-    [nodes, store],
+    [nodes, store, flushTransformCommand],
   );
 
   const handlePositionChange = useCallback(
@@ -206,15 +247,56 @@ function AppearanceSection({
   const luminanceMixed = !isSingle && !primitives.every((n) => n.luminance === first.luminance);
   const opacityMixed = !isSingle && !primitives.every((n) => n.opacity === first.opacity);
 
+  // Before-state refs for batching continuous edits
+  const colorBeforeRef = useRef<Map<string, string> | null>(null);
+  const luminanceBeforeRef = useRef<Map<string, number> | null>(null);
+  const opacityBeforeRef = useRef<Map<string, number> | null>(null);
+  const debounceRefs = useRef<{ color?: ReturnType<typeof setTimeout>; luminance?: ReturnType<typeof setTimeout>; opacity?: ReturnType<typeof setTimeout> }>({});
+
+  const flushPropertyCommand = useCallback(
+    (
+      propertyType: PropertyType,
+      beforeMap: Map<string, string | number>,
+      getAfter: (node: PrefabNode) => string | number,
+      clearRef: () => void,
+    ) => {
+      const entries: PropertyEntry[] = [];
+      for (const [id, before] of beforeMap) {
+        const node = store.findNode(id);
+        if (node) {
+          entries.push({ id, propertyType, before, after: getAfter(node) });
+        }
+      }
+      if (entries.length > 0) {
+        const cmd = new PropertyCommand(store, entries);
+        store.undoManager.pushExecuted(cmd);
+      }
+      clearRef();
+    },
+    [store],
+  );
+
   return (
     <CollapsibleSection title="Appearance">
       <ColorPicker
         label="Color"
         value={first.color ?? "#ff00ff"}
         onChange={(color) => {
+          if (!colorBeforeRef.current) {
+            colorBeforeRef.current = new Map();
+            for (const node of primitives) {
+              colorBeforeRef.current.set(node.id, node.color ?? "#ff00ff");
+            }
+          }
           for (const node of primitives) {
             store.updateColor(node.id, color);
           }
+          if (debounceRefs.current.color) clearTimeout(debounceRefs.current.color);
+          debounceRefs.current.color = setTimeout(() => {
+            if (colorBeforeRef.current) {
+              flushPropertyCommand("color", colorBeforeRef.current, (n) => n.color ?? "#ff00ff", () => { colorBeforeRef.current = null; });
+            }
+          }, 500);
         }}
         mixed={colorMixed}
       />
@@ -222,9 +304,21 @@ function AppearanceSection({
         label="Luminance"
         value={first.luminance ?? 0}
         onChange={(luminance) => {
+          if (!luminanceBeforeRef.current) {
+            luminanceBeforeRef.current = new Map();
+            for (const node of primitives) {
+              luminanceBeforeRef.current.set(node.id, node.luminance ?? 0);
+            }
+          }
           for (const node of primitives) {
             store.updateLuminance(node.id, luminance);
           }
+          if (debounceRefs.current.luminance) clearTimeout(debounceRefs.current.luminance);
+          debounceRefs.current.luminance = setTimeout(() => {
+            if (luminanceBeforeRef.current) {
+              flushPropertyCommand("luminance", luminanceBeforeRef.current, (n) => n.luminance ?? 0, () => { luminanceBeforeRef.current = null; });
+            }
+          }, 500);
         }}
         min={0}
         max={1}
@@ -235,9 +329,21 @@ function AppearanceSection({
         label="Opacity"
         value={first.opacity ?? 1}
         onChange={(opacity) => {
+          if (!opacityBeforeRef.current) {
+            opacityBeforeRef.current = new Map();
+            for (const node of primitives) {
+              opacityBeforeRef.current.set(node.id, node.opacity ?? 1);
+            }
+          }
           for (const node of primitives) {
             store.updateOpacity(node.id, opacity);
           }
+          if (debounceRefs.current.opacity) clearTimeout(debounceRefs.current.opacity);
+          debounceRefs.current.opacity = setTimeout(() => {
+            if (opacityBeforeRef.current) {
+              flushPropertyCommand("opacity", opacityBeforeRef.current, (n) => n.opacity ?? 1, () => { opacityBeforeRef.current = null; });
+            }
+          }, 500);
         }}
         min={0}
         max={1}
@@ -298,6 +404,10 @@ function GeometrySection({
   const first = primitives[0];
   const isSingle = primitives.length === 1;
 
+  // Before-state refs for geometry param batching
+  const geomBeforeRef = useRef<Map<string, Map<string, number>>>( new Map());
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   return (
     <CollapsibleSection title="Geometry">
       {schema.map((param) => {
@@ -318,9 +428,42 @@ function GeometrySection({
             step={param.step}
             mixed={isMixed}
             onChange={(value) => {
+              // Capture before state on first change per param
+              if (!geomBeforeRef.current.has(param.key)) {
+                const beforeMap = new Map<string, number>();
+                for (const node of primitives) {
+                  beforeMap.set(node.id, node.geometryParams?.[param.key] ?? param.default);
+                }
+                geomBeforeRef.current.set(param.key, beforeMap);
+              }
+
               for (const node of primitives) {
                 store.updateGeometryParam(node.id, param.key, value);
               }
+
+              if (debounceRef.current) clearTimeout(debounceRef.current);
+              debounceRef.current = setTimeout(() => {
+                for (const [paramKey, beforeMap] of geomBeforeRef.current) {
+                  const entries: PropertyEntry[] = [];
+                  for (const [id, before] of beforeMap) {
+                    const node = store.findNode(id);
+                    if (node) {
+                      entries.push({
+                        id,
+                        propertyType: "geometryParam",
+                        paramKey,
+                        before,
+                        after: node.geometryParams?.[paramKey] ?? param.default,
+                      });
+                    }
+                  }
+                  if (entries.length > 0) {
+                    const cmd = new PropertyCommand(store, entries);
+                    store.undoManager.pushExecuted(cmd);
+                  }
+                }
+                geomBeforeRef.current.clear();
+              }, 500);
             }}
           />
         );
