@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { IDockviewPanelProps } from "dockview";
 
 import { useEditorContext, useEditorStore } from "../EditorContext";
+import { bake } from "../persistence/BakingPipeline";
 
 // ─── Viewport panel — hosts the Three.js renderer canvas ─────────────────────
 
@@ -24,6 +27,19 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const composerRef = useRef<EffectComposer | null>(null);
   const [activeTab, setActiveTab] = useState<ViewportTab>("scene");
+  const [isBaking, setIsBaking] = useState(false);
+  const [bakeError, setBakeError] = useState<string | null>(null);
+
+  // ── Baked view state ───────────────────────────────────────────────────
+  const bakedContainerRef = useRef<HTMLDivElement>(null);
+  const bakedRendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const bakedSceneRef = useRef<THREE.Scene | null>(null);
+  const bakedCameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const bakedControlsRef = useRef<OrbitControls | null>(null);
+  const bakedComposerRef = useRef<EffectComposer | null>(null);
+  const bakedMeshRef = useRef<THREE.Object3D | null>(null);
+  const bakedFrameIdRef = useRef<number>(0);
+  const [hasBakedContent, setHasBakedContent] = useState(false);
 
   // ── beforeunload warning when there are unsaved changes ──────────────
   useEffect(() => {
@@ -36,7 +52,7 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [store.isDirty]);
 
-  // ── Three.js setup & render loop ────────────────────────────────────────
+  // ── Three.js setup & render loop (Scene tab) ──────────────────────────
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -141,6 +157,188 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     };
   }, [editorScene, editorCamera, selectionManager, transformSystem]);
 
+  // ── Baked view Three.js setup ─────────────────────────────────────────
+  useEffect(() => {
+    const container = bakedContainerRef.current;
+    if (!container) return;
+
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+
+    // Scene with same background
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d0d1a);
+    scene.fog = new THREE.FogExp2(0x0d0d1a, 0.012);
+
+    // Lighting (matching editor scene)
+    scene.add(new THREE.AmbientLight(0x222244, 3));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+    sun.position.set(5, 12, 4);
+    scene.add(sun);
+
+    // Ground plane
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(128, 128),
+      new THREE.MeshStandardMaterial({ color: 0x07001a, roughness: 1 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    bakedSceneRef.current = scene;
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 500);
+    camera.position.set(6, 5, 8);
+    bakedCameraRef.current = camera;
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(w, h);
+    renderer.toneMapping = THREE.ReinhardToneMapping;
+    renderer.toneMappingExposure = 1.8;
+    container.appendChild(renderer.domElement);
+    bakedRendererRef.current = renderer;
+
+    // OrbitControls (read-only orbit only)
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 3;
+    controls.maxDistance = 120;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    bakedControlsRef.current = controls;
+
+    // Post-processing (bloom for baked view too)
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(w, h),
+      1.5,
+      0.4,
+      0.0,
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+    bakedComposerRef.current = composer;
+
+    // ResizeObserver
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width === 0 || height === 0) continue;
+        renderer.setSize(width, height);
+        composer.setSize(width, height);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+    });
+    resizeObserver.observe(container);
+
+    // Render loop
+    function animate() {
+      bakedFrameIdRef.current = requestAnimationFrame(animate);
+      controls.update();
+      composer.render();
+    }
+    animate();
+
+    // Cleanup
+    return () => {
+      cancelAnimationFrame(bakedFrameIdRef.current);
+      resizeObserver.disconnect();
+      controls.dispose();
+      renderer.dispose();
+      composer.dispose();
+      ground.geometry.dispose();
+      (ground.material as THREE.Material).dispose();
+      if (container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
+      bakedRendererRef.current = null;
+      bakedSceneRef.current = null;
+      bakedCameraRef.current = null;
+      bakedControlsRef.current = null;
+      bakedComposerRef.current = null;
+    };
+  }, []);
+
+  // ── Load baked GLB into the baked scene ───────────────────────────────
+  const loadBakedGlb = useCallback((glb: ArrayBuffer) => {
+    const scene = bakedSceneRef.current;
+    if (!scene) return;
+
+    // Remove previous baked mesh
+    if (bakedMeshRef.current) {
+      scene.remove(bakedMeshRef.current);
+      bakedMeshRef.current.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          if (Array.isArray(child.material)) {
+            child.material.forEach((m) => m.dispose());
+          } else {
+            child.material.dispose();
+          }
+        }
+      });
+      bakedMeshRef.current = null;
+    }
+
+    const loader = new GLTFLoader();
+    const blob = new Blob([glb], { type: "model/gltf-binary" });
+    const url = URL.createObjectURL(blob);
+
+    loader.load(
+      url,
+      (gltf) => {
+        scene.add(gltf.scene);
+        bakedMeshRef.current = gltf.scene;
+        setHasBakedContent(true);
+        URL.revokeObjectURL(url);
+      },
+      undefined,
+      (error) => {
+        console.error("Failed to load baked GLB:", error);
+        setBakeError("Failed to load baked GLB preview.");
+        URL.revokeObjectURL(url);
+      },
+    );
+  }, []);
+
+  // ── Bake handler ──────────────────────────────────────────────────────
+  const handleBake = useCallback(async () => {
+    if (!store.currentPrefabName) return;
+
+    setIsBaking(true);
+    setBakeError(null);
+
+    try {
+      const result = await bake(
+        store.currentPrefabName,
+        store.prefabTree,
+        store.sceneObjects,
+      );
+
+      // Load the baked result into the baked view
+      loadBakedGlb(result.glb);
+
+      // Dispose the pipeline mesh (we loaded the GLB into the baked scene)
+      result.mesh.geometry.dispose();
+      (result.mesh.material as THREE.Material).dispose();
+
+      // Switch to baked tab
+      setActiveTab("baked");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setBakeError(msg);
+      console.error("Bake failed:", e);
+    } finally {
+      setIsBaking(false);
+    }
+  }, [store, loadBakedGlb]);
+
+  const noPrefabOpen = !store.currentPrefabName;
+
   return (
     <div className="viewport-panel">
       <div className="viewport-tabs">
@@ -156,6 +354,14 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
         >
           Baked
         </button>
+        <button
+          className="viewport-tab viewport-bake-btn"
+          onClick={handleBake}
+          disabled={noPrefabOpen || isBaking}
+          title={noPrefabOpen ? "Open a prefab first" : "Bake prefab to GLB"}
+        >
+          {isBaking ? "Baking..." : "Bake"}
+        </button>
       </div>
 
       {/* Always mount the canvas container so Three.js stays alive across tab switches */}
@@ -165,9 +371,28 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
         style={{ display: activeTab === "scene" ? "block" : "none" }}
       />
 
-      {activeTab === "baked" && (
+      {/* Baked view — separate scene/renderer */}
+      <div
+        ref={bakedContainerRef}
+        className="viewport-canvas-container"
+        style={{ display: activeTab === "baked" ? "block" : "none" }}
+      />
+
+      {activeTab === "baked" && !hasBakedContent && !isBaking && !bakeError && (
         <div className="viewport-baked-placeholder">
-          Baked view — not yet implemented
+          No baked content — press Bake to generate
+        </div>
+      )}
+
+      {activeTab === "baked" && isBaking && (
+        <div className="viewport-baked-placeholder">
+          <span className="bake-spinner" /> Baking...
+        </div>
+      )}
+
+      {activeTab === "baked" && bakeError && (
+        <div className="viewport-baked-placeholder viewport-bake-error">
+          {bakeError}
         </div>
       )}
     </div>

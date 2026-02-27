@@ -148,7 +148,8 @@
 }
 
 .viewport-baked-placeholder {
-  flex: 1;
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -157,6 +158,44 @@
   font-size: 14px;
   text-transform: uppercase;
   letter-spacing: 2px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.viewport-bake-error {
+  color: #ff4466;
+}
+
+.viewport-bake-btn {
+  margin-left: auto;
+  color: #00eeff;
+  border-left: 1px solid #2a2a44;
+}
+
+.viewport-bake-btn:hover:not(:disabled) {
+  color: #00eeff;
+  text-shadow: 0 0 8px #00eeff;
+}
+
+.viewport-bake-btn:disabled {
+  color: #333344;
+  cursor: not-allowed;
+}
+
+@keyframes bake-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.bake-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #333344;
+  border-top-color: #ff00ff;
+  border-radius: 50%;
+  animation: bake-spin 0.8s linear infinite;
+  margin-right: 8px;
 }
 
 /* ─── Hierarchy panel ───────────────────────────────────────────────────── */
