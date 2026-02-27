@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:game": "tsc && vite build --config vite.game.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {

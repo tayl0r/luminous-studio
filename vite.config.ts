@@ -11,4 +11,12 @@ export default defineConfig({
     port: devConfig.portStart,
     strictPort: false,
   },
+  build: {
+    rollupOptions: {
+      input: {
+        game:   "index.html",
+        editor: "editor.html",
+      },
+    },
+  },
 });

@@ -1,0 +1,13 @@
+export { makeBat } from "./bat.js";
+export { makeSkeleton } from "./skeleton.js";
+export { makeSlime } from "./slime.js";
+export { makeOrc } from "./orc.js";
+export { makeTroll } from "./troll.js";
+export { makeWaterElemental } from "./water-elemental.js";
+export { makeFireElemental } from "./fire-elemental.js";
+export { makeEarthElemental } from "./earth-elemental.js";
+export { makeGhost } from "./ghost.js";
+export { makeGrimReaper } from "./grim-reaper.js";
+export { makeVampire } from "./vampire.js";
+export { makeGhoul } from "./ghoul.js";
+export { makeGoblin } from "./goblin.js";

@@ -8,8 +8,8 @@ import {
   makeBat, makeSkeleton, makeSlime, makeOrc, makeTroll,
   makeWaterElemental, makeFireElemental, makeEarthElemental,
   makeGhost, makeGrimReaper, makeVampire, makeGhoul, makeGoblin,
-} from "./monsters.js";
-import { createWeapons, IWeapon, WeaponCtx, BOUND } from "./weapons.js";
+} from "./monsters/index.js";
+import { createWeapons, IWeapon, WeaponCtx, BOUND } from "./weapons/index.js";
 // ─── Resolution (pixelated) ───────────────────────────────────────────────────
 const GW = 320, GH = 180;
 
