@@ -5,6 +5,8 @@ import { createDefaultNode } from "../primitives/types";
 import { createObject3D, createGeometry, disposeObject, buildSceneGraph } from "../primitives/PrimitiveFactory";
 import { UndoManager } from "./UndoManager";
 import type { ICommand } from "../commands/ICommand";
+import { serialize } from "../persistence/PrefabSerializer";
+import * as ApiClient from "../persistence/ApiClient";
 
 // ─── EditorStore — central state for the prefab hierarchy ───────────────────
 
@@ -591,5 +593,25 @@ export class EditorStore {
     this.currentPrefabName = name;
     this.isDirty = false;
     this.notify();
+  }
+
+  /**
+   * Save the current prefab to the server.
+   * Serializes the tree, calls the API, and clears the dirty flag on success.
+   * Returns true on success, false if no prefab is open or the save fails.
+   */
+  async savePrefab(): Promise<boolean> {
+    if (!this.currentPrefabName) return false;
+
+    try {
+      const data = serialize(this.prefabTree);
+      await ApiClient.savePrefab(this.currentPrefabName, data);
+      this.isDirty = false;
+      this.notify();
+      return true;
+    } catch (e) {
+      console.error("Failed to save prefab:", e);
+      return false;
+    }
   }
 }

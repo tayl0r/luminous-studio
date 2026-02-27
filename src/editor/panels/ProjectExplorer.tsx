@@ -3,7 +3,7 @@ import type { IDockviewPanelProps } from "dockview";
 import { useEditorStore } from "../EditorContext";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import * as ApiClient from "../persistence/ApiClient";
-import type { PrefabNode } from "../primitives/types";
+import { serialize, deserialize } from "../persistence/PrefabSerializer";
 
 // ─── ProjectExplorer — browse, open, and manage saved prefab files ──────────
 
@@ -48,7 +48,7 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
     async (name: string) => {
       try {
         const data = await ApiClient.loadPrefab(name);
-        const rootNode = deserializePrefabData(data);
+        const rootNode = deserialize(data);
         store.loadPrefab(name, rootNode);
       } catch (e) {
         console.error("Failed to open prefab:", e);
@@ -68,7 +68,7 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
 
     // Save the empty prefab to the server
     try {
-      await ApiClient.savePrefab(trimmed, store.prefabTree);
+      await ApiClient.savePrefab(trimmed, serialize(store.prefabTree));
       await fetchPrefabs();
     } catch (e) {
       console.error("Failed to save new prefab:", e);
@@ -307,81 +307,3 @@ function InlineRenameInput({
   );
 }
 
-// ─── Basic deserialization helper ────────────────────────────────────────────
-
-/**
- * Basic deserialization of prefab JSON data into a PrefabNode tree.
- * Phase 9 will build the full PrefabSerializer; this is just enough for open to work.
- */
-function deserializePrefabData(data: unknown): PrefabNode {
-  if (!data || typeof data !== "object") {
-    return createFreshRoot();
-  }
-
-  const obj = data as Record<string, unknown>;
-
-  // If the data already looks like a PrefabNode (has id, name, type, transform, children)
-  if (
-    typeof obj.id === "string" &&
-    typeof obj.name === "string" &&
-    typeof obj.type === "string" &&
-    obj.transform &&
-    Array.isArray(obj.children)
-  ) {
-    return deserializeNode(obj);
-  }
-
-  // If the data is wrapped in a { root: ... } envelope
-  if (obj.root && typeof obj.root === "object") {
-    return deserializePrefabData(obj.root);
-  }
-
-  // Fallback: create a fresh root
-  return createFreshRoot();
-}
-
-/** Recursively deserialize a node object into a PrefabNode. */
-function deserializeNode(obj: Record<string, unknown>): PrefabNode {
-  const transform = obj.transform as Record<string, unknown> | undefined;
-  const children = (obj.children as unknown[]) ?? [];
-
-  const node: PrefabNode = {
-    id: (typeof obj.id === "string" && obj.id) || crypto.randomUUID(),
-    name: (typeof obj.name === "string" && obj.name) || "Node",
-    type: (typeof obj.type === "string" ? obj.type : "transform") as PrefabNode["type"],
-    transform: {
-      position: parseVec3(transform?.position) ?? [0, 0, 0],
-      rotation: parseVec3(transform?.rotation) ?? [0, 0, 0],
-      scale: parseVec3(transform?.scale) ?? [1, 1, 1],
-    },
-    children: children
-      .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
-      .map(deserializeNode),
-  };
-
-  if (typeof obj.color === "string") node.color = obj.color;
-  if (typeof obj.luminance === "number") node.luminance = obj.luminance;
-  if (typeof obj.opacity === "number") node.opacity = obj.opacity;
-  if (obj.geometryParams && typeof obj.geometryParams === "object") {
-    node.geometryParams = { ...(obj.geometryParams as Record<string, number>) };
-  }
-
-  return node;
-}
-
-function parseVec3(val: unknown): [number, number, number] | null {
-  if (Array.isArray(val) && val.length >= 3) {
-    return [Number(val[0]) || 0, Number(val[1]) || 0, Number(val[2]) || 0];
-  }
-  return null;
-}
-
-function createFreshRoot(): PrefabNode {
-  return {
-    id: crypto.randomUUID(),
-    name: "Root",
-    type: "transform",
-    transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
-    children: [],
-  };
-}

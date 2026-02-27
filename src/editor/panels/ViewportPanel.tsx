@@ -6,7 +6,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import type { IDockviewPanelProps } from "dockview";
 
-import { useEditorContext } from "../EditorContext";
+import { useEditorContext, useEditorStore } from "../EditorContext";
 
 // ─── Viewport panel — hosts the Three.js renderer canvas ─────────────────────
 
@@ -19,10 +19,22 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     selectionManager,
     transformSystem,
   } = useEditorContext();
+  const store = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const composerRef = useRef<EffectComposer | null>(null);
   const [activeTab, setActiveTab] = useState<ViewportTab>("scene");
+
+  // ── beforeunload warning when there are unsaved changes ──────────────
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (store.isDirty) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [store.isDirty]);
 
   // ── Three.js setup & render loop ────────────────────────────────────────
   useEffect(() => {

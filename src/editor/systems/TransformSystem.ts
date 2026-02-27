@@ -330,8 +330,17 @@ export class TransformSystem {
       return;
     }
 
-    // Undo/Redo shortcuts
+    // Ctrl/Cmd shortcuts
     const isCtrlOrMeta = event.ctrlKey || event.metaKey;
+
+    // Save: Ctrl+S
+    if (isCtrlOrMeta && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      this.store.savePrefab();
+      return;
+    }
+
+    // Undo/Redo shortcuts
     if (isCtrlOrMeta && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (event.shiftKey) {
