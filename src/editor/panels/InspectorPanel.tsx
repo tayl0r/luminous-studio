@@ -13,8 +13,13 @@ import type { PropertyEntry, PropertyType } from "../commands/PropertyCommand";
 
 // ─── InspectorPanel — displays and edits selected node properties ────────────
 
-export function InspectorPanel(_props: IDockviewPanelProps) {
+export function InspectorPanel(props: IDockviewPanelProps) {
   const store = useEditorStore();
+
+  useEffect(() => {
+    const name = store.currentPrefabName;
+    props.api.setTitle(name ? `Inspector — ${name}` : "Inspector");
+  }, [store.currentPrefabName, props.api]);
 
   // Collect selected nodes (computed inline — selectedIds is a mutable Set
   // whose reference never changes, so useMemo would never recompute)

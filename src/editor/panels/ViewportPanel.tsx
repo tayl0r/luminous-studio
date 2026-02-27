@@ -16,7 +16,7 @@ import type { ToolMode } from "../store/EditorStore";
 
 type ViewportTab = "scene" | "baked";
 
-export function ViewportPanel(_props: IDockviewPanelProps) {
+export function ViewportPanel(props: IDockviewPanelProps) {
   const {
     editorScene,
     editorCamera,
@@ -28,6 +28,11 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const composerRef = useRef<EffectComposer | null>(null);
   const [activeTab, setActiveTab] = useState<ViewportTab>("scene");
+
+  useEffect(() => {
+    const name = store.currentPrefabName;
+    props.api.setTitle(name ? `Viewport — ${name}` : "Viewport");
+  }, [store.currentPrefabName, props.api]);
   const activeTabRef = useRef<ViewportTab>(activeTab);
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
   const [isBaking, setIsBaking] = useState(false);

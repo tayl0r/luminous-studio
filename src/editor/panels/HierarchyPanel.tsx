@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import { useEditorStore } from "../EditorContext";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
@@ -8,9 +8,14 @@ import { AddNodeCommand, DeleteNodeCommand, DuplicateNodeCommand, ReparentNodeCo
 
 // ─── HierarchyPanel — recursive tree view of the prefab hierarchy ───────────
 
-export function HierarchyPanel(_props: IDockviewPanelProps) {
+export function HierarchyPanel(props: IDockviewPanelProps) {
   const store = useEditorStore();
   const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const name = store.currentPrefabName;
+    props.api.setTitle(name ? `Hierarchy — ${name}` : "Hierarchy");
+  }, [store.currentPrefabName, props.api]);
 
   // Context menu state
   const [ctxMenu, setCtxMenu] = useState<{
@@ -76,12 +81,47 @@ export function HierarchyPanel(_props: IDockviewPanelProps) {
     [store],
   );
 
+  // Quick-add is enabled when exactly one node is selected
+  const quickAddParentId = store.selectedIds.size === 1
+    ? [...store.selectedIds][0]
+    : null;
+
+  const handleQuickAdd = useCallback(
+    (type: NodeType) => {
+      if (!quickAddParentId) return;
+      const cmd = new AddNodeCommand(store, quickAddParentId, type);
+      store.executeCommand(cmd);
+    },
+    [store, quickAddParentId],
+  );
+
+  if (!store.currentPrefabName) {
+    return (
+      <div ref={panelRef} className="hierarchy-panel hierarchy-empty">
+        <span className="hierarchy-empty-text">No prefab open</span>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={panelRef}
       className="hierarchy-panel"
       onContextMenu={(e) => handleContextMenu(e, null)}
     >
+      <div className="hierarchy-quick-add">
+        {CREATABLE_TYPES.map((type) => (
+          <button
+            key={type}
+            className="hierarchy-quick-add-btn"
+            onClick={() => handleQuickAdd(type)}
+            title={`Add ${NODE_TYPE_LABELS[type]}`}
+            disabled={!quickAddParentId}
+          >
+            {NODE_TYPE_LABELS[type]}
+          </button>
+        ))}
+      </div>
       <TreeNode
         node={store.prefabTree}
         store={store}
