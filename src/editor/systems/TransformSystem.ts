@@ -70,10 +70,12 @@ export class TransformSystem {
         this.editorCamera.disable();
       } else {
         this.editorCamera.enable();
-        // On drag end, sync transforms back to store
-        this.syncTransformsToStore();
-        // Clean up pivot if multi-select
+        // Clean up pivot first (reparent back to original parents preserving world transform)
         this.destroyPivot();
+        // Then sync transforms to store (now reading correct local transforms)
+        this.syncTransformsToStore();
+        // Re-attach gizmo (creates new pivot if multi-select still active)
+        this.attachToSelection();
       }
     };
     this.controls.addEventListener("dragging-changed", this.onDraggingChanged);
@@ -248,15 +250,6 @@ export class TransformSystem {
     this.editorScene.getScene().remove(this.pivot);
     this.pivot = null;
     this.pivotChildren = [];
-
-    // Re-attach to selection if still multi-selected
-    const selectedIds = Array.from(this.store.selectedIds);
-    if (selectedIds.length === 1) {
-      const obj = this.store.sceneObjects.get(selectedIds[0]);
-      if (obj && this.controls) {
-        this.controls.attach(obj);
-      }
-    }
   }
 
   /** Sync the current gizmo object transform back to the EditorStore. */
@@ -318,6 +311,9 @@ export class TransformSystem {
         break;
       case "q":
         this.setMode("pan");
+        break;
+      case " ":
+        this.toggleSpace();
         break;
     }
   }

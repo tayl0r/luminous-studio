@@ -65,9 +65,20 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     editorCamera.resize(w, h);
 
     // ── Mouse click handler for selection ────────────────────────────────
+    let mouseDownPos: { x: number; y: number } | null = null;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 0) mouseDownPos = { x: e.clientX, y: e.clientY };
+    };
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+
     const onCanvasClick = (event: MouseEvent) => {
-      // Only handle primary button clicks (not drag releases)
       if (event.button !== 0) return;
+      if (mouseDownPos) {
+        const dx = event.clientX - mouseDownPos.x;
+        const dy = event.clientY - mouseDownPos.y;
+        if (Math.sqrt(dx * dx + dy * dy) > 5) return; // was a drag, not a click
+      }
       selectionManager.handleClick(event, renderer.domElement);
       transformSystem.attachToSelection();
     };
@@ -105,6 +116,7 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     return () => {
       cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("click", onCanvasClick);
       window.removeEventListener("keydown", onKeyDown);
       renderer.dispose();

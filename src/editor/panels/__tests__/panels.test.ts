@@ -74,6 +74,9 @@ describe("EditorContext", () => {
       editorScene: scene,
       editorCamera: camera,
       editorStore: store,
+      selectionManager: null as any,
+      transformSystem: null as any,
+      snapManager: null as any,
     };
     expect(value.editorScene).toBe(scene);
     expect(value.editorCamera).toBe(camera);
