@@ -72,6 +72,9 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
       await fetchPrefabs();
     } catch (e) {
       console.error("Failed to save new prefab:", e);
+      // Roll back: clear the prefab name since it wasn't saved
+      store.clearScene();
+      store.setCurrentPrefabName(null);
     }
   }, [store, fetchPrefabs]);
 
@@ -117,9 +120,11 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
 
       try {
         await ApiClient.deletePrefab(name);
-        // If the deleted prefab was open, clear the current name
+        // If the deleted prefab was open, clear the scene and reset state
         if (store.currentPrefabName === name) {
+          store.clearScene();
           store.setCurrentPrefabName(null);
+          store.isDirty = false;
         }
         await fetchPrefabs();
       } catch (e) {
@@ -132,13 +137,20 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
   const handleDuplicate = useCallback(
     async (name: string) => {
       try {
-        await ApiClient.duplicatePrefab(name, `${name} (Copy)`);
+        let target = `${name} (Copy)`;
+        // Check for collisions and increment
+        let counter = 2;
+        while (prefabs.includes(target)) {
+          target = `${name} (Copy ${counter})`;
+          counter++;
+        }
+        await ApiClient.duplicatePrefab(name, target);
         await fetchPrefabs();
       } catch (e) {
         console.error("Failed to duplicate prefab:", e);
       }
     },
-    [fetchPrefabs],
+    [prefabs, fetchPrefabs],
   );
 
   const buildMenuItems = useCallback(
