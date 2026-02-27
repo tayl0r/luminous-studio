@@ -61,9 +61,21 @@
 - ViewportPanel — Canvas click/pointerdown handlers, keydown for tool modes, tick() in render loop.
 - 207 tests passing (40 new: 10 snap, 4 selection, 13 transform, 13 tool state).
 
+### Phase 7: Undo/Redo System ✅
+- ICommand.ts — Command interface (execute, undo, description).
+- UndoManager.ts — Two-stack system, max 100 entries. execute(), pushExecuted(), undo(), redo().
+- TransformCommand.ts — Before/after snapshots for multi-object transforms.
+- PropertyCommand.ts — Before/after for color/luminance/opacity/geometry params.
+- HierarchyCommand.ts — AddNodeCommand, DeleteNodeCommand (stores full subtree), DuplicateNodeCommand, ReparentNodeCommand. First-execute guards prevent redo fragility.
+- EditorStore — Added executeCommand(), undo(), redo(), restoreNode(), removeNodeKeepData().
+- TransformSystem — Captures before-state on drag start, creates TransformCommand on drag end. Ctrl+Z/Y shortcuts.
+- InspectorPanel — Debounced property commands (500ms). Geometry params batched into single command. Timer cleanup on unmount.
+- HierarchyPanel — All actions (add/delete/duplicate/reparent) go through commands.
+- 290 tests passing (83 new: 24 UndoManager, 13 TransformCmd, 17 PropertyCmd, 29 HierarchyCmd).
+
 ## Current Phase
 
-**Phase 7: Undo/Redo System**
+**Phase 8: Project Explorer**
 
 ## Phase Dependency Graph
 
@@ -107,8 +119,8 @@ Phase 1 (Foundation)
 - [x] Multi-object pivot transform
 - [x] Global/Local space toggle
 - [x] Grid snapping (position, rotation, scale)
-- [ ] Undo/Redo (command pattern)
-- [ ] TransformCommand, PropertyCommand, HierarchyCommand
+- [x] Undo/Redo (command pattern)
+- [x] TransformCommand, PropertyCommand, HierarchyCommand
 - [ ] Project Explorer (list, open, create, rename, delete, duplicate)
 - [ ] Dirty state indicator
 - [ ] Save/Load (Ctrl+S, PrefabSerializer)
