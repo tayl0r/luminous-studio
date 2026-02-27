@@ -25,23 +25,33 @@ export function createObject3D(node: PrefabNode): THREE.Object3D {
 }
 
 /** Build the appropriate geometry for a primitive type. */
-function createGeometry(node: PrefabNode): THREE.BufferGeometry {
+export function createGeometry(node: PrefabNode): THREE.BufferGeometry {
   const params = node.geometryParams ?? {};
 
   switch (node.type) {
-    case "cube":
-      return new THREE.BoxGeometry(1, 1, 1);
+    case "cube": {
+      const width = params.width ?? 1;
+      const height = params.height ?? 1;
+      const depth = params.depth ?? 1;
+      return new THREE.BoxGeometry(width, height, depth);
+    }
 
     case "sphere": {
       const segments = params.segments ?? 16;
       return new THREE.SphereGeometry(0.5, segments, segments);
     }
 
-    case "plane":
-      return new THREE.PlaneGeometry(1, 1);
+    case "plane": {
+      const width = params.width ?? 1;
+      const height = params.height ?? 1;
+      return new THREE.PlaneGeometry(width, height);
+    }
 
-    case "pyramid":
-      return new THREE.ConeGeometry(0.5, 1, 4);
+    case "pyramid": {
+      const radius = params.radius ?? 0.5;
+      const height = params.height ?? 1;
+      return new THREE.ConeGeometry(radius, height, 4);
+    }
 
     case "column": {
       const radiusTop = params.radiusTop ?? 0.3;

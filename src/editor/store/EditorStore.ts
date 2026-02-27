@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { EditorScene } from "../scene/EditorScene";
 import type { PrefabNode, NodeType } from "../primitives/types";
 import { createDefaultNode } from "../primitives/types";
-import { createObject3D, disposeObject, buildSceneGraph } from "../primitives/PrimitiveFactory";
+import { createObject3D, createGeometry, disposeObject, buildSceneGraph } from "../primitives/PrimitiveFactory";
 
 // ─── EditorStore — central state for the prefab hierarchy ───────────────────
 
@@ -250,10 +250,125 @@ export class EditorStore {
     this.notify();
   }
 
+  /** Toggle selection of a node (for multi-select via Ctrl/Cmd-click). */
+  toggleSelect(id: string): void {
+    if (this.selectedIds.has(id)) {
+      this.selectedIds.delete(id);
+    } else {
+      this.selectedIds.add(id);
+    }
+    this.notify();
+  }
+
   /** Deselect all nodes. */
   deselectAll(): void {
     if (this.selectedIds.size === 0) return;
     this.selectedIds.clear();
     this.notify();
+  }
+
+  // ── Property update methods ───────────────────────────────────────────
+
+  private static readonly DEG2RAD = Math.PI / 180;
+
+  /** Update a transform property (position, rotation, or scale) for a node. */
+  updateTransform(
+    id: string,
+    property: "position" | "rotation" | "scale",
+    value: [number, number, number],
+  ): boolean {
+    const node = this.findNode(id);
+    if (!node) return false;
+
+    node.transform[property] = [...value];
+
+    const obj = this.sceneObjects.get(id);
+    if (obj) {
+      if (property === "position") {
+        obj.position.set(value[0], value[1], value[2]);
+      } else if (property === "rotation") {
+        obj.rotation.set(
+          value[0] * EditorStore.DEG2RAD,
+          value[1] * EditorStore.DEG2RAD,
+          value[2] * EditorStore.DEG2RAD,
+        );
+      } else if (property === "scale") {
+        obj.scale.set(value[0], value[1], value[2]);
+      }
+    }
+
+    this.notify();
+    return true;
+  }
+
+  /** Update the color (diffuse + emissive) for a primitive node. */
+  updateColor(id: string, color: string): boolean {
+    const node = this.findNode(id);
+    if (!node || node.type === "transform") return false;
+
+    node.color = color;
+
+    const obj = this.sceneObjects.get(id);
+    if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+      obj.material.color.set(color);
+      obj.material.emissive.set(color);
+    }
+
+    this.notify();
+    return true;
+  }
+
+  /** Update the emissive intensity (luminance) for a primitive node. */
+  updateLuminance(id: string, luminance: number): boolean {
+    const node = this.findNode(id);
+    if (!node || node.type === "transform") return false;
+
+    node.luminance = luminance;
+
+    const obj = this.sceneObjects.get(id);
+    if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+      obj.material.emissiveIntensity = luminance;
+    }
+
+    this.notify();
+    return true;
+  }
+
+  /** Update the opacity for a primitive node. */
+  updateOpacity(id: string, opacity: number): boolean {
+    const node = this.findNode(id);
+    if (!node || node.type === "transform") return false;
+
+    node.opacity = opacity;
+
+    const obj = this.sceneObjects.get(id);
+    if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+      obj.material.opacity = opacity;
+      obj.material.transparent = opacity < 1;
+    }
+
+    this.notify();
+    return true;
+  }
+
+  /** Update a geometry param and rebuild the geometry for a primitive node. */
+  updateGeometryParam(id: string, param: string, value: number): boolean {
+    const node = this.findNode(id);
+    if (!node || node.type === "transform") return false;
+
+    if (!node.geometryParams) {
+      node.geometryParams = {};
+    }
+    node.geometryParams[param] = value;
+
+    const obj = this.sceneObjects.get(id);
+    if (obj instanceof THREE.Mesh) {
+      // Dispose old geometry and build new one
+      obj.geometry.dispose();
+      obj.geometry = createGeometry(node);
+    }
+
+    this.notify();
+    return true;
   }
 }
