@@ -25,9 +25,19 @@
 - 27 API tests + 12 ApiClient tests — all passing.
 - Deps added: @types/node.
 
+### Phase 3: Panel System & Layout ✅
+- Editor.tsx — DockviewReact with 4 panels. EditorScene/EditorCamera created in useEffect (Strict Mode safe), shared via EditorContext.
+- EditorContext.ts — React context providing EditorScene + EditorCamera to all panels.
+- ViewportPanel.tsx — Three.js renderer in dockview panel. ResizeObserver for panel-level resize. Post-processing (bloom). Scene/Baked tab buttons.
+- HierarchyPanel.tsx, InspectorPanel.tsx, ProjectExplorer.tsx — Stub panels with neon styling.
+- editor-theme.css — Custom dockview theme (dockview-theme-luminous) with dark/neon colors.
+- EditorCamera.ts — Added attachToCanvas() for re-binding OrbitControls. initControls() no longer clobbers target.
+- 70 tests passing (10 new panel tests).
+- Deps added: dockview@^5.0.0.
+
 ## Current Phase
 
-**Phase 3: Panel System & Layout**
+**Phase 4: Prefab Hierarchy & Primitives**
 
 ## Phase Dependency Graph
 
@@ -53,8 +63,8 @@ Phase 1 (Foundation)
 - [x] React mount + Editor component
 - [x] Backend API (7 endpoints)
 - [x] ApiClient (typed fetch wrappers)
-- [ ] Dockview panel layout (4 panels)
-- [ ] Dark/neon theme for panels
+- [x] Dockview panel layout (4 panels)
+- [x] Dark/neon theme for panels
 - [ ] Prefab hierarchy tree UI
 - [ ] Primitive creation (Cube, Sphere, Plane, Pyramid, Column)
 - [ ] Context menu (add, rename, delete, duplicate)
@@ -90,14 +100,13 @@ Phase 1 (Foundation)
 | UI Framework | React (editor only) | Pre-Phase 1 | Complex panel UIs (trees, forms, lists) are much easier with React. Game stays vanilla TS. |
 | Panel Library | dockview (React) | Pre-Phase 1 | Most actively maintained, VSCode-inspired, zero deps, best React docs. ~50KB gzip. |
 | State Management | TBD (Zustand or EventTarget) | Phase 4 | Executor decides based on complexity. Keep it simple. |
-| Scene/Camera Refs | useRef in Editor.tsx | Phase 1 | Scene, camera, and renderer stored in useRef for access by future phases. |
-| Resize Strategy | window resize (Phase 1), needs ResizeObserver in Phase 3 | Phase 1 | Window resize sufficient for full-screen; Phase 3 dockview panels will need ResizeObserver. |
+| Scene/Camera sharing | EditorContext (React context) | Phase 3 | Scene and camera created in Editor.tsx useEffect, shared via React context. Replaced Phase 1's useRef approach. |
+| Resize Strategy | ResizeObserver on viewport container | Phase 3 | Replaced Phase 1's window resize. Handles dockview panel resizing correctly. |
 | Bake endpoint format | `POST /api/bake?name=prefabName` with binary body | Phase 2 | Design doc says name in body, but can't mix JSON + binary. Query param is correct approach. |
 | API test isolation | Temp dirs via mkdtemp | Phase 2 | Tests use isolated temp directories, never touch real data/prefabs/. |
 
 ## Known Issues
 
-- Resize handler uses `window` resize event. Phase 3 will need `ResizeObserver` on the viewport container for dockview panel resizing.
 - `focusOn()` snaps instantly; Phase 11 requires animated tween (~200ms).
 
 ## Notes for Executors
