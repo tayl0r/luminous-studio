@@ -86,9 +86,14 @@
 - ViewportPanel — beforeunload warning when isDirty.
 - 374 tests passing (37 new serializer round-trip tests).
 
+### Phase 10: Baking Pipeline ✅
+- BakingPipeline.ts — 6-step pipeline: flatten tree (world matrix bake), inject vertex colors (rgb * luminance), merge geometries (BufferGeometryUtils), baked material (vertexColors + emissive), GLB export (GLTFExporter binary), upload (ApiClient.bakePrefab).
+- ViewportPanel — Baked tab with separate scene/renderer/camera/bloom. GLTFLoader for .glb display. Bake button (disabled during bake). Render loops gated on active tab (no dual rendering). Baked content resets on prefab switch. Full mesh disposal on unmount.
+- 401 tests passing (27 new baking pipeline tests).
+
 ## Current Phase
 
-**Phase 10: Baking Pipeline**
+**Phase 11: Hotkeys & Polish**
 
 ## Phase Dependency Graph
 
@@ -138,8 +143,8 @@ Phase 1 (Foundation)
 - [x] Dirty state indicator
 - [x] Save/Load (Ctrl+S, PrefabSerializer)
 - [x] beforeunload warning
-- [ ] Baking pipeline (merge geometries, vertex colors, GLB export)
-- [ ] Baked View tab
+- [x] Baking pipeline (merge geometries, vertex colors, GLB export)
+- [x] Baked View tab
 - [ ] Hotkeys (Q/W/E/R/F/Del/Ctrl+D/Ctrl+Z/Ctrl+Y/Ctrl+S)
 - [ ] Focus camera (F key)
 - [ ] Viewport toolbar + status bar
