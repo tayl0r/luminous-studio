@@ -52,9 +52,18 @@
 - types.ts — All primitive types now get default geometryParams on creation.
 - 167 tests passing (34 new property tests).
 
+### Phase 6: Selection & Transform Controls ✅
+- SelectionManager.ts — Raycasting click-to-select with BoxHelper outlines (cyan). Filters ground/grid/gizmo. Drag threshold (5px) prevents orbit-drag false selects.
+- TransformSystem.ts — TransformControls wrapper. Modes: W/E/R/Q. Space key toggles world/local. Multi-select pivot with correct sync order (destroyPivot → syncToStore → reattach). Disables OrbitControls during drag.
+- SnapManager.ts — Position 0.5, rotation 15°, scale 0.1. Toggle via store.snapEnabled.
+- EditorStore — Added: toolMode, snapEnabled, transformSpace state + setters.
+- EditorContext — Extended with selectionManager, transformSystem, snapManager.
+- ViewportPanel — Canvas click/pointerdown handlers, keydown for tool modes, tick() in render loop.
+- 207 tests passing (40 new: 10 snap, 4 selection, 13 transform, 13 tool state).
+
 ## Current Phase
 
-**Phase 6: Selection & Transform Controls**
+**Phase 7: Undo/Redo System**
 
 ## Phase Dependency Graph
 
@@ -92,12 +101,12 @@ Phase 1 (Foundation)
 - [x] Inspector: geometry params editing
 - [x] Multi-edit support
 - [x] Reusable input components (Vector3, NumberInput, ColorPicker, Slider)
-- [ ] Click-to-select (raycasting)
-- [ ] Multi-select (Shift/Ctrl+click)
-- [ ] TransformControls gizmo (translate, rotate, scale)
-- [ ] Multi-object pivot transform
-- [ ] Global/Local space toggle
-- [ ] Grid snapping (position, rotation, scale)
+- [x] Click-to-select (raycasting)
+- [x] Multi-select (Shift/Ctrl+click)
+- [x] TransformControls gizmo (translate, rotate, scale)
+- [x] Multi-object pivot transform
+- [x] Global/Local space toggle
+- [x] Grid snapping (position, rotation, scale)
 - [ ] Undo/Redo (command pattern)
 - [ ] TransformCommand, PropertyCommand, HierarchyCommand
 - [ ] Project Explorer (list, open, create, rename, delete, duplicate)
