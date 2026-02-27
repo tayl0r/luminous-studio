@@ -5,11 +5,20 @@
 
 ## Completed Phases
 
-(none yet)
+### Phase 1: Foundation & Scene Setup ✅
+- EditorScene.ts — scene, lighting, ground plane, grid, fog. Methods: addObject(), removeObject(), getScene(), getObjects(), dispose().
+- EditorCamera.ts — OrbitControls wrapper with damping, distance limits, polar angle limit. Methods: enable(), disable(), focusOn(), update(), resize(), dispose().
+- Grid.ts — Grid helper (purple #3300bb, opacity 0.35). Method: toggle().
+- Editor.tsx — Top-level React component. useRef + useEffect for imperative Three.js setup. Post-processing: EffectComposer + UnrealBloomPass (1.5/0.4/0.0) + OutputPass.
+- main.tsx — React root entry point (replaces old main.ts).
+- editor.html — Simplified to single `<div id="root">` mount point.
+- tsconfig.json — Added `"jsx": "react-jsx"`.
+- 20 unit tests (Grid, EditorScene, EditorCamera) — all passing.
+- Deps added: react, react-dom, @types/react, @types/react-dom, vitest, jsdom.
 
 ## Current Phase
 
-**Phase 1: Foundation & Scene Setup**
+**Phase 2: Backend API**
 
 ## Phase Dependency Graph
 
@@ -29,10 +38,10 @@ Phase 1 (Foundation)
 
 ## Implemented Features
 
-- [ ] Three.js scene with orbit camera
-- [ ] Bloom post-processing
-- [ ] Grid with toggle
-- [ ] React mount + Editor component
+- [x] Three.js scene with orbit camera
+- [x] Bloom post-processing
+- [x] Grid with toggle
+- [x] React mount + Editor component
 - [ ] Backend API (7 endpoints)
 - [ ] ApiClient (typed fetch wrappers)
 - [ ] Dockview panel layout (4 panels)
@@ -72,10 +81,13 @@ Phase 1 (Foundation)
 | UI Framework | React (editor only) | Pre-Phase 1 | Complex panel UIs (trees, forms, lists) are much easier with React. Game stays vanilla TS. |
 | Panel Library | dockview (React) | Pre-Phase 1 | Most actively maintained, VSCode-inspired, zero deps, best React docs. ~50KB gzip. |
 | State Management | TBD (Zustand or EventTarget) | Phase 4 | Executor decides based on complexity. Keep it simple. |
+| Scene/Camera Refs | useRef in Editor.tsx | Phase 1 | Scene, camera, and renderer stored in useRef for access by future phases. |
+| Resize Strategy | window resize (Phase 1), needs ResizeObserver in Phase 3 | Phase 1 | Window resize sufficient for full-screen; Phase 3 dockview panels will need ResizeObserver. |
 
 ## Known Issues
 
-(none yet)
+- Resize handler uses `window` resize event. Phase 3 will need `ResizeObserver` on the viewport container for dockview panel resizing.
+- `focusOn()` snaps instantly; Phase 11 requires animated tween (~200ms).
 
 ## Notes for Executors
 
