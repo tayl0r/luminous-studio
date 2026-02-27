@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import type { IDockviewPanelProps } from "dockview";
+
+import { useEditorContext } from "../EditorContext";
+
+// ─── Viewport panel — hosts the Three.js renderer canvas ─────────────────────
+
+type ViewportTab = "scene" | "baked";
+
+export function ViewportPanel(_props: IDockviewPanelProps) {
+  const { editorScene, editorCamera } = useEditorContext();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const composerRef = useRef<EffectComposer | null>(null);
+  const [activeTab, setActiveTab] = useState<ViewportTab>("scene");
+
+  // ── Three.js setup & render loop ────────────────────────────────────────
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(w, h);
+    renderer.toneMapping = THREE.ReinhardToneMapping;
+    renderer.toneMappingExposure = 1.8;
+    container.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
+
+    // Re-attach OrbitControls to the real renderer canvas
+    editorCamera.attachToCanvas(renderer.domElement);
+
+    // Post-processing
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(editorScene.getScene(), editorCamera.camera));
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(w, h),
+      1.5,  // strength
+      0.4,  // radius
+      0.0,  // threshold
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+    composerRef.current = composer;
+
+    // Camera aspect
+    editorCamera.resize(w, h);
+
+    // ── ResizeObserver for panel resizes ─────────────────────────────────
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width === 0 || height === 0) continue;
+        renderer.setSize(width, height);
+        composer.setSize(width, height);
+        editorCamera.resize(width, height);
+      }
+    });
+    resizeObserver.observe(container);
+
+    // ── Render loop ─────────────────────────────────────────────────────
+    let frameId = 0;
+    function animate() {
+      frameId = requestAnimationFrame(animate);
+      editorCamera.update();
+      composer.render();
+    }
+    animate();
+
+    // ── Cleanup ─────────────────────────────────────────────────────────
+    return () => {
+      cancelAnimationFrame(frameId);
+      resizeObserver.disconnect();
+      renderer.dispose();
+      composer.dispose();
+      if (container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
+      rendererRef.current = null;
+      composerRef.current = null;
+    };
+  }, [editorScene, editorCamera]);
+
+  return (
+    <div className="viewport-panel">
+      <div className="viewport-tabs">
+        <button
+          className={`viewport-tab ${activeTab === "scene" ? "viewport-tab-active" : ""}`}
+          onClick={() => setActiveTab("scene")}
+        >
+          Scene
+        </button>
+        <button
+          className={`viewport-tab ${activeTab === "baked" ? "viewport-tab-active" : ""}`}
+          onClick={() => setActiveTab("baked")}
+        >
+          Baked
+        </button>
+      </div>
+
+      {/* Always mount the canvas container so Three.js stays alive across tab switches */}
+      <div
+        ref={containerRef}
+        className="viewport-canvas-container"
+        style={{ display: activeTab === "scene" ? "block" : "none" }}
+      />
+
+      {activeTab === "baked" && (
+        <div className="viewport-baked-placeholder">
+          Baked view — not yet implemented
+        </div>
+      )}
+    </div>
+  );
+}

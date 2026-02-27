@@ -1,0 +1,160 @@
+/* ─── Dockview neon-dark theme overrides ──────────────────────────────────── */
+
+.dockview-theme-luminous {
+  /* Core colors */
+  --dv-paneview-active-outline-color: #ff00ff;
+
+  /* Tab bar */
+  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-tabs-and-actions-container-background-color: #0e0e1c;
+  --dv-tabs-container-scrollbar-color: #2a2a44;
+
+  /* Group view (panel content area) */
+  --dv-group-view-background-color: #111118;
+
+  /* Active group — visible tab */
+  --dv-activegroup-visiblepanel-tab-background-color: #1a1a2e;
+  --dv-activegroup-visiblepanel-tab-color: #ff00ff;
+
+  /* Active group — hidden tabs */
+  --dv-activegroup-hiddenpanel-tab-background-color: #0e0e1c;
+  --dv-activegroup-hiddenpanel-tab-color: #666688;
+
+  /* Inactive group — visible tab */
+  --dv-inactivegroup-visiblepanel-tab-background-color: #151528;
+  --dv-inactivegroup-visiblepanel-tab-color: #8888aa;
+
+  /* Inactive group — hidden tabs */
+  --dv-inactivegroup-hiddenpanel-tab-background-color: #0e0e1c;
+  --dv-inactivegroup-hiddenpanel-tab-color: #444466;
+
+  /* Tab dividers */
+  --dv-tab-divider-color: #2a2a44;
+
+  /* Sash (resize handles) */
+  --dv-sash-color: #2a2a44;
+  --dv-active-sash-color: #ff00ff;
+  --dv-active-sash-transition-duration: 0.15s;
+  --dv-active-sash-transition-delay: 0.3s;
+
+  /* Drag & drop */
+  --dv-drag-over-background-color: rgba(255, 0, 255, 0.08);
+  --dv-drag-over-border-color: #ff00ff;
+
+  /* Icon hover */
+  --dv-icon-hover-background-color: rgba(255, 0, 255, 0.15);
+
+  /* Floating */
+  --dv-floating-box-shadow: 0 0 20px rgba(255, 0, 255, 0.3);
+
+  /* Separator */
+  --dv-separator-border: #2a2a44;
+
+  /* Paneview header */
+  --dv-paneview-header-border-color: #2a2a44;
+
+  /* Misc */
+  --dv-overlay-z-index: 999;
+  --dv-tab-font-size: 12px;
+  --dv-border-radius: 0px;
+  --dv-tab-margin: 0;
+}
+
+/* Neon glow on active tab text */
+.dockview-theme-luminous .dv-tab.dv-active-tab {
+  text-shadow: 0 0 8px #ff00ff;
+}
+
+/* Subtle bottom border on active tab */
+.dockview-theme-luminous .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab {
+  border-bottom: 1px solid #ff00ff;
+}
+
+/* Font family */
+.dockview-theme-luminous .dv-tab {
+  font-family: monospace;
+}
+
+/* ─── Panel stub styling ─────────────────────────────────────────────────── */
+
+.panel-stub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #111118;
+  font-family: monospace;
+}
+
+.panel-stub-label {
+  color: #00eeff;
+  font-size: 14px;
+  text-shadow: 0 0 8px #00eeff;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+/* ─── Viewport panel ─────────────────────────────────────────────────────── */
+
+.viewport-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #0d0d1a;
+}
+
+.viewport-tabs {
+  display: flex;
+  gap: 1px;
+  background: #0e0e1c;
+  border-bottom: 1px solid #2a2a44;
+  flex-shrink: 0;
+}
+
+.viewport-tab {
+  padding: 4px 14px;
+  background: #0e0e1c;
+  color: #666688;
+  border: none;
+  font-family: monospace;
+  font-size: 11px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: color 0.15s, text-shadow 0.15s;
+}
+
+.viewport-tab:hover {
+  color: #8888aa;
+}
+
+.viewport-tab-active {
+  color: #ff00ff;
+  text-shadow: 0 0 8px #ff00ff;
+  border-bottom: 1px solid #ff00ff;
+}
+
+.viewport-canvas-container {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+.viewport-canvas-container canvas {
+  display: block;
+}
+
+.viewport-baked-placeholder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #444466;
+  font-family: monospace;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}

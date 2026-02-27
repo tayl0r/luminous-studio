@@ -12,7 +12,7 @@ const MAX_POLAR_ANGLE = Math.PI / 2 - 0.05; // prevent flipping under ground
 
 export class EditorCamera {
   readonly camera: THREE.PerspectiveCamera;
-  readonly controls: OrbitControls;
+  controls: OrbitControls;
 
   constructor(canvas: HTMLCanvasElement, aspect: number) {
     this.camera = new THREE.PerspectiveCamera(55, aspect, 0.1, 200);
@@ -20,6 +20,19 @@ export class EditorCamera {
     this.camera.lookAt(DEFAULT_TARGET);
 
     this.controls = new OrbitControls(this.camera, canvas);
+    this.initControls();
+  }
+
+  /** Re-attach OrbitControls to a new canvas (e.g. after panel migration). */
+  attachToCanvas(canvas: HTMLCanvasElement): void {
+    const oldTarget = this.controls.target.clone();
+    this.controls.dispose();
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.target.copy(oldTarget);
+    this.initControls();
+  }
+
+  private initControls(): void {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.minDistance = MIN_DISTANCE;
