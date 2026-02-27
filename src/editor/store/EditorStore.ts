@@ -1,0 +1,255 @@
+import * as THREE from "three";
+import type { EditorScene } from "../scene/EditorScene";
+import type { PrefabNode, NodeType } from "../primitives/types";
+import { createDefaultNode } from "../primitives/types";
+import { createObject3D, disposeObject, buildSceneGraph } from "../primitives/PrimitiveFactory";
+
+// ─── EditorStore — central state for the prefab hierarchy ───────────────────
+
+export type StoreListener = () => void;
+
+export class EditorStore {
+  private readonly editorScene: EditorScene;
+
+  /** The root PrefabNode (always a transform group). */
+  prefabTree: PrefabNode;
+
+  /** Currently selected node IDs. */
+  selectedIds: Set<string> = new Set();
+
+  /** Maps PrefabNode ID -> Three.js Object3D. */
+  sceneObjects: Map<string, THREE.Object3D> = new Map();
+
+  /** Subscription listeners (for useSyncExternalStore). */
+  private listeners: Set<StoreListener> = new Set();
+
+  /** Monotonic version counter for snapshot identity. */
+  private version = 0;
+
+  constructor(editorScene: EditorScene) {
+    this.editorScene = editorScene;
+
+    // Create the root transform node
+    this.prefabTree = {
+      id: crypto.randomUUID(),
+      name: "Root",
+      type: "transform",
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      children: [],
+    };
+
+    // Build the root group and add to the scene
+    const { root, objectMap } = buildSceneGraph(this.prefabTree);
+    this.sceneObjects = objectMap;
+    this.editorScene.addObject(root);
+  }
+
+  // ── Subscription API (for useSyncExternalStore) ─────────────────────────
+
+  subscribe(listener: StoreListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  getSnapshot(): number {
+    return this.version;
+  }
+
+  private notify(): void {
+    this.version++;
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  // ── Node lookup helpers ─────────────────────────────────────────────────
+
+  /** Find a node by ID in the tree. Returns null if not found. */
+  findNode(id: string, root: PrefabNode = this.prefabTree): PrefabNode | null {
+    if (root.id === id) return root;
+    for (const child of root.children) {
+      const found = this.findNode(id, child);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /** Find the parent of a node by ID. Returns null for root or not found. */
+  findParent(id: string, root: PrefabNode = this.prefabTree): PrefabNode | null {
+    for (const child of root.children) {
+      if (child.id === id) return root;
+      const found = this.findParent(id, child);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // ── Mutation methods ────────────────────────────────────────────────────
+
+  /** Add a new child node of the given type under parentId. Returns the new node. */
+  addNode(parentId: string, type: NodeType): PrefabNode | null {
+    const parent = this.findNode(parentId);
+    if (!parent) return null;
+
+    const node = createDefaultNode(type);
+    parent.children.push(node);
+
+    // Create Three.js object and attach to parent
+    const obj = createObject3D(node);
+    this.sceneObjects.set(node.id, obj);
+
+    const parentObj = this.sceneObjects.get(parentId);
+    if (parentObj) {
+      parentObj.add(obj);
+    }
+
+    this.notify();
+    return node;
+  }
+
+  /** Remove a node and all its descendants. Cannot remove the root. */
+  removeNode(id: string): boolean {
+    if (id === this.prefabTree.id) return false;
+
+    const parent = this.findParent(id);
+    if (!parent) return false;
+
+    const idx = parent.children.findIndex((c) => c.id === id);
+    if (idx === -1) return false;
+
+    // Remove from tree
+    const [removed] = parent.children.splice(idx, 1);
+
+    // Remove from Three.js scene
+    const obj = this.sceneObjects.get(id);
+    if (obj) {
+      obj.removeFromParent();
+      disposeObject(obj);
+    }
+
+    // Clean up all descendant entries from sceneObjects and selectedIds
+    this.cleanupDescendants(removed);
+
+    this.notify();
+    return true;
+  }
+
+  /** Recursively clean up sceneObjects and selectedIds for a removed subtree. */
+  private cleanupDescendants(node: PrefabNode): void {
+    this.sceneObjects.delete(node.id);
+    this.selectedIds.delete(node.id);
+    for (const child of node.children) {
+      this.cleanupDescendants(child);
+    }
+  }
+
+  /** Reparent a node under a new parent. Cannot reparent root. Cannot reparent to own descendant. */
+  reparentNode(id: string, newParentId: string): boolean {
+    if (id === this.prefabTree.id) return false;
+    if (id === newParentId) return false;
+
+    // Prevent reparenting to a descendant
+    const node = this.findNode(id);
+    if (!node) return false;
+    if (this.findNode(newParentId, node)) return false;
+
+    const newParent = this.findNode(newParentId);
+    if (!newParent) return false;
+
+    const oldParent = this.findParent(id);
+    if (!oldParent) return false;
+
+    // Remove from old parent
+    const idx = oldParent.children.findIndex((c) => c.id === id);
+    if (idx === -1) return false;
+    oldParent.children.splice(idx, 1);
+
+    // Add to new parent
+    newParent.children.push(node);
+
+    // Update Three.js scene graph
+    const obj = this.sceneObjects.get(id);
+    const newParentObj = this.sceneObjects.get(newParentId);
+    if (obj && newParentObj) {
+      obj.removeFromParent();
+      newParentObj.add(obj);
+    }
+
+    this.notify();
+    return true;
+  }
+
+  /** Rename a node. */
+  renameNode(id: string, name: string): boolean {
+    const node = this.findNode(id);
+    if (!node) return false;
+
+    node.name = name;
+
+    const obj = this.sceneObjects.get(id);
+    if (obj) {
+      obj.name = name;
+    }
+
+    this.notify();
+    return true;
+  }
+
+  /** Deep-clone a node and all its children, adding the clone as a sibling. */
+  duplicateNode(id: string): PrefabNode | null {
+    if (id === this.prefabTree.id) return null;
+
+    const node = this.findNode(id);
+    if (!node) return null;
+
+    const parent = this.findParent(id);
+    if (!parent) return null;
+
+    const clone = this.deepCloneNode(node);
+    clone.name = `${node.name} (copy)`;
+    parent.children.push(clone);
+
+    // Build Three.js objects for the clone subtree
+    const { root: cloneObj, objectMap } = buildSceneGraph(clone);
+    for (const [nid, obj] of objectMap) {
+      this.sceneObjects.set(nid, obj);
+    }
+
+    const parentObj = this.sceneObjects.get(parent.id);
+    if (parentObj) {
+      parentObj.add(cloneObj);
+    }
+
+    this.notify();
+    return clone;
+  }
+
+  /** Deep clone a PrefabNode tree, assigning new IDs to all nodes. */
+  private deepCloneNode(node: PrefabNode): PrefabNode {
+    return {
+      ...node,
+      id: crypto.randomUUID(),
+      transform: { ...node.transform },
+      geometryParams: node.geometryParams ? { ...node.geometryParams } : undefined,
+      children: node.children.map((c) => this.deepCloneNode(c)),
+    };
+  }
+
+  // ── Selection ───────────────────────────────────────────────────────────
+
+  /** Select a single node (deselects all others). */
+  selectNode(id: string): void {
+    this.selectedIds.clear();
+    this.selectedIds.add(id);
+    this.notify();
+  }
+
+  /** Deselect all nodes. */
+  deselectAll(): void {
+    if (this.selectedIds.size === 0) return;
+    this.selectedIds.clear();
+    this.notify();
+  }
+}

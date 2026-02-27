@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { EditorCamera } from "../../scene/EditorCamera";
 import { EditorContext, type EditorContextValue } from "../../EditorContext";
 import { EditorScene } from "../../scene/EditorScene";
+import { EditorStore } from "../../store/EditorStore";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -65,15 +66,18 @@ describe("EditorContext", () => {
     expect(EditorContext.Provider).toBeDefined();
   });
 
-  it("EditorContextValue interface accepts EditorScene and EditorCamera", () => {
+  it("EditorContextValue interface accepts EditorScene, EditorCamera, and EditorStore", () => {
     const scene = new EditorScene();
     const camera = new EditorCamera(makeCanvas(), 1);
+    const store = new EditorStore(scene);
     const value: EditorContextValue = {
       editorScene: scene,
       editorCamera: camera,
+      editorStore: store,
     };
     expect(value.editorScene).toBe(scene);
     expect(value.editorCamera).toBe(camera);
+    expect(value.editorStore).toBe(store);
     camera.dispose();
     scene.dispose();
   });

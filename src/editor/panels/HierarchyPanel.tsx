@@ -1,11 +1,275 @@
+import { useState, useCallback, useRef } from "react";
 import type { IDockviewPanelProps } from "dockview";
+import { useEditorStore } from "../EditorContext";
+import { ContextMenu, type MenuItem } from "../components/ContextMenu";
+import type { PrefabNode, NodeType } from "../primitives/types";
+import { CREATABLE_TYPES, NODE_TYPE_LABELS } from "../primitives/types";
 
-// ─── Hierarchy panel — displays scene object tree (stub) ─────────────────────
+// ─── HierarchyPanel — recursive tree view of the prefab hierarchy ───────────
 
 export function HierarchyPanel(_props: IDockviewPanelProps) {
+  const store = useEditorStore();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Context menu state
+  const [ctxMenu, setCtxMenu] = useState<{
+    x: number;
+    y: number;
+    nodeId: string | null;
+  } | null>(null);
+
+  // Inline rename state
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent, nodeId: string | null) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setCtxMenu({ x: e.clientX, y: e.clientY, nodeId });
+    },
+    [],
+  );
+
+  const closeCtxMenu = useCallback(() => setCtxMenu(null), []);
+
+  // Build context menu items
+  const buildMenuItems = useCallback(
+    (nodeId: string | null): MenuItem[] => {
+      const addItems: MenuItem[] = CREATABLE_TYPES.map((type: NodeType) => ({
+        label: NODE_TYPE_LABELS[type],
+        action: () => {
+          const parentId = nodeId ?? store.prefabTree.id;
+          store.addNode(parentId, type);
+        },
+      }));
+
+      // Right-click on empty space or root
+      if (!nodeId || nodeId === store.prefabTree.id) {
+        return [{ label: "Add", children: addItems }];
+      }
+
+      // Right-click on a non-root node
+      return [
+        { label: "Add Child", children: addItems },
+        {
+          label: "Rename",
+          action: () => setRenamingId(nodeId),
+        },
+        {
+          label: "Duplicate",
+          action: () => store.duplicateNode(nodeId),
+        },
+        {
+          label: "Delete",
+          action: () => store.removeNode(nodeId),
+        },
+      ];
+    },
+    [store],
+  );
+
   return (
-    <div className="panel-stub">
-      <div className="panel-stub-label">Hierarchy</div>
+    <div
+      ref={panelRef}
+      className="hierarchy-panel"
+      onContextMenu={(e) => handleContextMenu(e, null)}
+    >
+      <TreeNode
+        node={store.prefabTree}
+        store={store}
+        depth={0}
+        onContextMenu={handleContextMenu}
+        renamingId={renamingId}
+        setRenamingId={setRenamingId}
+      />
+
+      {ctxMenu && (
+        <ContextMenu
+          x={ctxMenu.x}
+          y={ctxMenu.y}
+          items={buildMenuItems(ctxMenu.nodeId)}
+          onClose={closeCtxMenu}
+        />
+      )}
     </div>
   );
+}
+
+// ─── TreeNode — recursive component for a single node ───────────────────────
+
+interface TreeNodeProps {
+  node: PrefabNode;
+  store: ReturnType<typeof useEditorStore>;
+  depth: number;
+  onContextMenu: (e: React.MouseEvent, nodeId: string) => void;
+  renamingId: string | null;
+  setRenamingId: (id: string | null) => void;
+}
+
+function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId }: TreeNodeProps) {
+  const [expanded, setExpanded] = useState(true);
+  const isSelected = store.selectedIds.has(node.id);
+  const isRenaming = renamingId === node.id;
+  const hasChildren = node.children.length > 0;
+  const isRoot = node.id === store.prefabTree.id;
+
+  // ── Drag & drop ──────────────────────────────────────────────────────
+  const handleDragStart = useCallback(
+    (e: React.DragEvent) => {
+      if (isRoot) {
+        e.preventDefault();
+        return;
+      }
+      e.dataTransfer.setData("text/plain", node.id);
+      e.dataTransfer.effectAllowed = "move";
+    },
+    [node.id, isRoot],
+  );
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  }, []);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const draggedId = e.dataTransfer.getData("text/plain");
+      if (draggedId && draggedId !== node.id) {
+        store.reparentNode(draggedId, node.id);
+      }
+    },
+    [node.id, store],
+  );
+
+  // ── Click to select ──────────────────────────────────────────────────
+  const handleClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      store.selectNode(node.id);
+    },
+    [node.id, store],
+  );
+
+  // ── Inline rename ────────────────────────────────────────────────────
+  const handleRenameSubmit = useCallback(
+    (newName: string) => {
+      if (newName.trim()) {
+        store.renameNode(node.id, newName.trim());
+      }
+      setRenamingId(null);
+    },
+    [node.id, store, setRenamingId],
+  );
+
+  const typeIcon = getTypeIcon(node.type);
+
+  return (
+    <div className="tree-node">
+      <div
+        className={`tree-node-row ${isSelected ? "tree-node-selected" : ""}`}
+        style={{ paddingLeft: depth * 16 + 4 }}
+        onClick={handleClick}
+        onContextMenu={(e) => onContextMenu(e, node.id)}
+        draggable={!isRoot && !isRenaming}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
+        {/* Expand/collapse toggle */}
+        <span
+          className={`tree-toggle ${hasChildren ? "" : "tree-toggle-hidden"}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setExpanded(!expanded);
+          }}
+        >
+          {expanded ? "\u25BE" : "\u25B8"}
+        </span>
+
+        {/* Type icon */}
+        <span className="tree-icon">{typeIcon}</span>
+
+        {/* Name (editable or static) */}
+        {isRenaming ? (
+          <InlineRenameInput
+            initialValue={node.name}
+            onSubmit={handleRenameSubmit}
+          />
+        ) : (
+          <span className="tree-label">{node.name}</span>
+        )}
+      </div>
+
+      {/* Children */}
+      {expanded &&
+        node.children.map((child) => (
+          <TreeNode
+            key={child.id}
+            node={child}
+            store={store}
+            depth={depth + 1}
+            onContextMenu={onContextMenu}
+            renamingId={renamingId}
+            setRenamingId={setRenamingId}
+          />
+        ))}
+    </div>
+  );
+}
+
+// ─── InlineRenameInput ──────────────────────────────────────────────────────
+
+function InlineRenameInput({
+  initialValue,
+  onSubmit,
+}: {
+  initialValue: string;
+  onSubmit: (value: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <input
+      ref={(el) => {
+        if (el) {
+          el.focus();
+          el.select();
+        }
+      }}
+      className="tree-rename-input"
+      defaultValue={initialValue}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          onSubmit((e.target as HTMLInputElement).value);
+        } else if (e.key === "Escape") {
+          onSubmit(initialValue); // cancel = keep old name
+        }
+      }}
+      onBlur={(e) => onSubmit(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+function getTypeIcon(type: PrefabNode["type"]): string {
+  switch (type) {
+    case "transform":
+      return "\u2316"; // ⌖
+    case "cube":
+      return "\u25A1"; // □
+    case "sphere":
+      return "\u25CB"; // ○
+    case "plane":
+      return "\u25AD"; // ▭
+    case "pyramid":
+      return "\u25B3"; // △
+    case "column":
+      return "\u2502"; // │
+    default:
+      return "\u25C6"; // ◆
+  }
 }

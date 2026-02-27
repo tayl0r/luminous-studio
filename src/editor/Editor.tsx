@@ -4,6 +4,7 @@ import "dockview/dist/styles/dockview.css";
 
 import { EditorScene } from "./scene/EditorScene";
 import { EditorCamera } from "./scene/EditorCamera";
+import { EditorStore } from "./store/EditorStore";
 import { EditorContext, type EditorContextValue } from "./EditorContext";
 
 import { HierarchyPanel } from "./panels/HierarchyPanel";
@@ -27,12 +28,13 @@ const components = {
 export function Editor() {
   const [ctx, setCtx] = useState<EditorContextValue | null>(null);
 
-  // Construct EditorScene + EditorCamera in an effect (safe for Strict Mode)
+  // Construct EditorScene + EditorCamera + EditorStore in an effect (safe for Strict Mode)
   useEffect(() => {
     const scene = new EditorScene();
     const tempCanvas = document.createElement("canvas");
     const camera = new EditorCamera(tempCanvas, 1);
-    setCtx({ editorScene: scene, editorCamera: camera });
+    const store = new EditorStore(scene);
+    setCtx({ editorScene: scene, editorCamera: camera, editorStore: store });
 
     return () => {
       camera.dispose();
