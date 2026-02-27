@@ -8,7 +8,20 @@ const devConfig = JSON.parse(
 );
 
 export default defineConfig({
-  plugins: [apiPlugin()],
+  plugins: [
+    apiPlugin(),
+    {
+      name: "editor-rewrite",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url === "/editor" || req.url === "/editor/") {
+            req.url = "/editor.html";
+          }
+          next();
+        });
+      },
+    },
+  ],
   server: {
     host: true,
     port: devConfig.portStart,

@@ -69,27 +69,46 @@ export function Editor() {
   }, []);
 
   // ── Layout configuration via onReady ────────────────────────────────────
+  //
+  //  +------------+----------+---------------------------+
+  //  | Hierarchy  | Inspector|                           |
+  //  |            |          |        Viewport           |
+  //  +------------+----------+      (full height)        |
+  //  | Project Explorer      |                           |
+  //  +-----------------------+---------------------------+
+  //
   const onReady = useCallback((event: DockviewReadyEvent) => {
-    // Left column, top: Hierarchy
-    const hierarchy = event.api.addPanel({
-      id: "hierarchy",
-      component: "hierarchy",
-      title: "Hierarchy",
+    // Start with Viewport (fills the whole space first)
+    const viewport = event.api.addPanel({
+      id: "viewport",
+      component: "viewport",
+      title: "Viewport",
     });
 
-    // Left column, bottom: Project Explorer (below Hierarchy)
-    event.api.addPanel({
+    // Project Explorer to the left of viewport (creates left column)
+    const explorer = event.api.addPanel({
       id: "project-explorer",
       component: "project-explorer",
       title: "Project Explorer",
       position: {
-        referencePanel: hierarchy,
-        direction: "below",
+        referencePanel: viewport,
+        direction: "left",
       },
-      initialHeight: 200,
+      initialWidth: 1000,
     });
 
-    // Center column: Inspector (right of Hierarchy group)
+    // Hierarchy above Project Explorer (splits left column vertically)
+    const hierarchy = event.api.addPanel({
+      id: "hierarchy",
+      component: "hierarchy",
+      title: "Hierarchy",
+      position: {
+        referencePanel: explorer,
+        direction: "above",
+      },
+    });
+
+    // Inspector to the right of Hierarchy (splits top section)
     event.api.addPanel({
       id: "inspector",
       component: "inspector",
@@ -98,24 +117,13 @@ export function Editor() {
         referencePanel: hierarchy,
         direction: "right",
       },
-      initialWidth: 300,
+      initialWidth: 500,
     });
 
-    // Right: Viewport (fills remaining space)
-    event.api.addPanel({
-      id: "viewport",
-      component: "viewport",
-      title: "Viewport",
-      position: {
-        referencePanel: "inspector",
-        direction: "right",
-      },
-    });
-
-    // Set left column width
-    const hierarchyGroup = hierarchy.group;
-    if (hierarchyGroup) {
-      event.api.getGroup(hierarchyGroup.id)?.api.setSize({ width: 250 });
+    // Give Project Explorer a smaller height
+    const explorerGroup = explorer.group;
+    if (explorerGroup) {
+      event.api.getGroup(explorerGroup.id)?.api.setSize({ height: 320 });
     }
   }, []);
 
