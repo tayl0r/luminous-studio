@@ -1,0 +1,86 @@
+# PROJECT_STATE.md — Luminous Studio
+
+> This file is read by the orchestrator before each phase to determine what to execute next.
+> Executors should read this to understand what already exists.
+
+## Completed Phases
+
+(none yet)
+
+## Current Phase
+
+**Phase 1: Foundation & Scene Setup**
+
+## Phase Dependency Graph
+
+```
+Phase 1 (Foundation)
+  → Phase 2 (Backend API)
+    → Phase 3 (Panels)
+      → Phase 4 (Hierarchy & Primitives)
+        → Phase 5 (Inspector)
+          → Phase 6 (Selection & Transform)
+            → Phase 7 (Undo/Redo)
+              → Phase 8 (Project Explorer)
+                → Phase 9 (Persistence)
+                  → Phase 10 (Baking)
+                    → Phase 11 (Hotkeys & Polish)
+```
+
+## Implemented Features
+
+- [ ] Three.js scene with orbit camera
+- [ ] Bloom post-processing
+- [ ] Grid with toggle
+- [ ] React mount + Editor component
+- [ ] Backend API (7 endpoints)
+- [ ] ApiClient (typed fetch wrappers)
+- [ ] Dockview panel layout (4 panels)
+- [ ] Dark/neon theme for panels
+- [ ] Prefab hierarchy tree UI
+- [ ] Primitive creation (Cube, Sphere, Plane, Pyramid, Column)
+- [ ] Context menu (add, rename, delete, duplicate)
+- [ ] Drag-and-drop reparenting
+- [ ] PrefabNode ↔ Three.js scene sync
+- [ ] Inspector: transform editing (position, rotation, scale)
+- [ ] Inspector: appearance editing (color, luminance, opacity)
+- [ ] Inspector: geometry params editing
+- [ ] Multi-edit support
+- [ ] Reusable input components (Vector3, NumberInput, ColorPicker, Slider)
+- [ ] Click-to-select (raycasting)
+- [ ] Multi-select (Shift/Ctrl+click)
+- [ ] TransformControls gizmo (translate, rotate, scale)
+- [ ] Multi-object pivot transform
+- [ ] Global/Local space toggle
+- [ ] Grid snapping (position, rotation, scale)
+- [ ] Undo/Redo (command pattern)
+- [ ] TransformCommand, PropertyCommand, HierarchyCommand
+- [ ] Project Explorer (list, open, create, rename, delete, duplicate)
+- [ ] Dirty state indicator
+- [ ] Save/Load (Ctrl+S, PrefabSerializer)
+- [ ] beforeunload warning
+- [ ] Baking pipeline (merge geometries, vertex colors, GLB export)
+- [ ] Baked View tab
+- [ ] Hotkeys (Q/W/E/R/F/Del/Ctrl+D/Ctrl+Z/Ctrl+Y/Ctrl+S)
+- [ ] Focus camera (F key)
+- [ ] Viewport toolbar + status bar
+
+## Architecture Decisions
+
+| Decision | Choice | Phase | Rationale |
+|----------|--------|-------|-----------|
+| UI Framework | React (editor only) | Pre-Phase 1 | Complex panel UIs (trees, forms, lists) are much easier with React. Game stays vanilla TS. |
+| Panel Library | dockview (React) | Pre-Phase 1 | Most actively maintained, VSCode-inspired, zero deps, best React docs. ~50KB gzip. |
+| State Management | TBD (Zustand or EventTarget) | Phase 4 | Executor decides based on complexity. Keep it simple. |
+
+## Known Issues
+
+(none yet)
+
+## Notes for Executors
+
+- The game code in `src/game/` is off-limits. Do not modify it.
+- The editor is a separate Vite entry point (`editor.html`). Changes to the editor should not affect the game build.
+- Three.js scene/systems code should be plain TypeScript classes (not React components). React is only for UI panels and components.
+- Match the existing dark/neon visual style: backgrounds `#0d0d1a` / `#111118`, neon accents with `text-shadow` glow, monospace fonts.
+- Follow existing project patterns: one module per file, `shared.ts` or `types.ts` for shared interfaces.

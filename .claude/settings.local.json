@@ -10,7 +10,8 @@
       "NotebookEdit(*)",
       "WebFetch(*)",
       "WebSearch(*)",
-      "Task(*)"
+      "Task(*)",
+      "Skill(commit-commands:commit)"
     ]
   }
 }
