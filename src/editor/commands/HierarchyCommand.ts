@@ -63,17 +63,19 @@ export class DeleteNodeCommand implements ICommand {
   }
 
   execute(): void {
-    // Capture the subtree and parent info before deleting
-    const node = this.store.findNode(this.nodeId);
-    if (!node) return;
+    if (!this.deletedNode) {
+      // First execution: capture the subtree and parent info before deleting
+      const node = this.store.findNode(this.nodeId);
+      if (!node) return;
 
-    const parent = this.store.findParent(this.nodeId);
-    if (!parent) return;
+      const parent = this.store.findParent(this.nodeId);
+      if (!parent) return;
 
-    this.parentId = parent.id;
-    this.insertionIndex = parent.children.indexOf(node);
-    // Deep clone the node tree for later restoration
-    this.deletedNode = deepClonePrefabNode(node);
+      this.parentId = parent.id;
+      this.insertionIndex = parent.children.indexOf(node);
+      // Deep clone the node tree for later restoration
+      this.deletedNode = deepClonePrefabNode(node);
+    }
 
     this.store.removeNode(this.nodeId);
   }
@@ -133,6 +135,7 @@ export class ReparentNodeCommand implements ICommand {
   private readonly newParentId: string;
   private oldParentId: string | null = null;
   private oldIndex: number = -1;
+  private captured = false;
 
   constructor(store: EditorStore, nodeId: string, newParentId: string) {
     this.store = store;
@@ -142,14 +145,17 @@ export class ReparentNodeCommand implements ICommand {
   }
 
   execute(): void {
-    // Capture old parent info before reparenting
-    const oldParent = this.store.findParent(this.nodeId);
-    if (oldParent) {
-      this.oldParentId = oldParent.id;
-      const node = this.store.findNode(this.nodeId);
-      if (node) {
-        this.oldIndex = oldParent.children.indexOf(node);
+    if (!this.captured) {
+      // First execution: capture old parent info before reparenting
+      const oldParent = this.store.findParent(this.nodeId);
+      if (oldParent) {
+        this.oldParentId = oldParent.id;
+        const node = this.store.findNode(this.nodeId);
+        if (node) {
+          this.oldIndex = oldParent.children.indexOf(node);
+        }
       }
+      this.captured = true;
     }
 
     this.store.reparentNode(this.nodeId, this.newParentId);

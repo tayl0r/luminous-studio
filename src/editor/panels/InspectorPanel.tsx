@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import { useEditorStore } from "../EditorContext";
 import { Vector3Input } from "../components/Vector3Input";
@@ -200,6 +200,17 @@ function TransformSection({
     [handleTransform],
   );
 
+  // Cancel pending debounce timers on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      flushTransformCommand();
+    };
+  }, [flushTransformCommand]);
+
   return (
     <CollapsibleSection title="Transform">
       <Vector3Input
@@ -275,6 +286,25 @@ function AppearanceSection({
     },
     [store],
   );
+
+  // Cancel pending debounce timers on unmount and flush pending commands
+  useEffect(() => {
+    return () => {
+      if (debounceRefs.current.color) clearTimeout(debounceRefs.current.color);
+      if (debounceRefs.current.luminance) clearTimeout(debounceRefs.current.luminance);
+      if (debounceRefs.current.opacity) clearTimeout(debounceRefs.current.opacity);
+      debounceRefs.current = {};
+      if (colorBeforeRef.current) {
+        flushPropertyCommand("color", colorBeforeRef.current, (n) => n.color ?? "#ff00ff", () => { colorBeforeRef.current = null; });
+      }
+      if (luminanceBeforeRef.current) {
+        flushPropertyCommand("luminance", luminanceBeforeRef.current, (n) => n.luminance ?? 0, () => { luminanceBeforeRef.current = null; });
+      }
+      if (opacityBeforeRef.current) {
+        flushPropertyCommand("opacity", opacityBeforeRef.current, (n) => n.opacity ?? 1, () => { opacityBeforeRef.current = null; });
+      }
+    };
+  }, [flushPropertyCommand]);
 
   return (
     <CollapsibleSection title="Appearance">
@@ -408,6 +438,41 @@ function GeometrySection({
   const geomBeforeRef = useRef<Map<string, Map<string, number>>>( new Map());
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Cancel pending debounce timer on unmount and flush pending geometry commands
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      // Flush any pending geometry changes
+      if (geomBeforeRef.current.size > 0) {
+        const allEntries: PropertyEntry[] = [];
+        for (const [paramKey, beforeMap] of geomBeforeRef.current) {
+          const paramSchema = schema.find((s) => s.key === paramKey);
+          const defaultVal = paramSchema?.default ?? 0;
+          for (const [id, before] of beforeMap) {
+            const node = store.findNode(id);
+            if (node) {
+              allEntries.push({
+                id,
+                propertyType: "geometryParam",
+                paramKey,
+                before,
+                after: node.geometryParams?.[paramKey] ?? defaultVal,
+              });
+            }
+          }
+        }
+        if (allEntries.length > 0) {
+          const cmd = new PropertyCommand(store, allEntries);
+          store.undoManager.pushExecuted(cmd);
+        }
+        geomBeforeRef.current.clear();
+      }
+    };
+  }, [store, schema]);
+
   return (
     <CollapsibleSection title="Geometry">
       {schema.map((param) => {
@@ -443,24 +508,26 @@ function GeometrySection({
 
               if (debounceRef.current) clearTimeout(debounceRef.current);
               debounceRef.current = setTimeout(() => {
+                const allEntries: PropertyEntry[] = [];
                 for (const [paramKey, beforeMap] of geomBeforeRef.current) {
-                  const entries: PropertyEntry[] = [];
+                  const paramSchema = schema.find((s) => s.key === paramKey);
+                  const defaultVal = paramSchema?.default ?? 0;
                   for (const [id, before] of beforeMap) {
                     const node = store.findNode(id);
                     if (node) {
-                      entries.push({
+                      allEntries.push({
                         id,
                         propertyType: "geometryParam",
                         paramKey,
                         before,
-                        after: node.geometryParams?.[paramKey] ?? param.default,
+                        after: node.geometryParams?.[paramKey] ?? defaultVal,
                       });
                     }
                   }
-                  if (entries.length > 0) {
-                    const cmd = new PropertyCommand(store, entries);
-                    store.undoManager.pushExecuted(cmd);
-                  }
+                }
+                if (allEntries.length > 0) {
+                  const cmd = new PropertyCommand(store, allEntries);
+                  store.undoManager.pushExecuted(cmd);
                 }
                 geomBeforeRef.current.clear();
               }, 500);
