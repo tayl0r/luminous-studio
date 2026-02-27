@@ -60,6 +60,19 @@ describe("EditorCamera", () => {
     expect(cam.controls.enableDamping).toBe(true);
   });
 
+  it("attachToCanvas() preserves the orbit target", () => {
+    const cam = new EditorCamera(makeCanvas(), 1);
+    // Move target away from the default (0,0,0)
+    cam.controls.target.set(5, 3, 7);
+
+    // Re-attach to a brand-new canvas
+    cam.attachToCanvas(makeCanvas());
+
+    expect(cam.controls.target.x).toBeCloseTo(5);
+    expect(cam.controls.target.y).toBeCloseTo(3);
+    expect(cam.controls.target.z).toBeCloseTo(7);
+  });
+
   it("dispose() disposes OrbitControls", () => {
     const cam = new EditorCamera(makeCanvas(), 1);
     // OrbitControls.dispose removes event listeners — just verify it doesn't throw

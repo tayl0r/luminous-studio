@@ -21,6 +21,7 @@ export class EditorCamera {
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.initControls();
+    this.controls.target.copy(DEFAULT_TARGET);
   }
 
   /** Re-attach OrbitControls to a new canvas (e.g. after panel migration). */
@@ -38,7 +39,6 @@ export class EditorCamera {
     this.controls.minDistance = MIN_DISTANCE;
     this.controls.maxDistance = MAX_DISTANCE;
     this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
-    this.controls.target.copy(DEFAULT_TARGET);
   }
 
   /** Enable camera interaction. */
