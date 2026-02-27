@@ -64,4 +64,9 @@ describe("EditorScene", () => {
     expect(es.grid).toBeDefined();
     expect(es.getScene().children).toContain(es.grid.helper);
   });
+
+  it("dispose() cleans up ground and grid resources without throwing", () => {
+    const es = new EditorScene();
+    expect(() => es.dispose()).not.toThrow();
+  });
 });

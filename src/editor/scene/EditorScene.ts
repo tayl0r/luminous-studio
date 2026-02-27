@@ -8,6 +8,7 @@ export class EditorScene {
   readonly grid: Grid;
 
   private readonly objects: THREE.Object3D[] = [];
+  private readonly ground: THREE.Mesh;
 
   constructor() {
     // Scene
@@ -22,12 +23,12 @@ export class EditorScene {
     this.scene.add(sun);
 
     // Ground plane
-    const ground = new THREE.Mesh(
+    this.ground = new THREE.Mesh(
       new THREE.PlaneGeometry(128, 128),
       new THREE.MeshStandardMaterial({ color: 0x07001a, roughness: 1 }),
     );
-    ground.rotation.x = -Math.PI / 2;
-    this.scene.add(ground);
+    this.ground.rotation.x = -Math.PI / 2;
+    this.scene.add(this.ground);
 
     // Grid
     this.grid = new Grid();
@@ -57,5 +58,13 @@ export class EditorScene {
   /** Get all tracked objects (does not include ground / grid / lights). */
   getObjects(): readonly THREE.Object3D[] {
     return this.objects;
+  }
+
+  /** Dispose of scene resources (ground geometry/material, grid). */
+  dispose(): void {
+    this.ground.geometry.dispose();
+    (this.ground.material as THREE.Material).dispose();
+    this.grid.helper.geometry.dispose();
+    (this.grid.helper.material as THREE.Material).dispose();
   }
 }

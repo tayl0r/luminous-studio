@@ -12,6 +12,9 @@ import { EditorCamera } from "./scene/EditorCamera";
 
 export function Editor() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<EditorScene | null>(null);
+  const cameraRef = useRef<EditorCamera | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -31,6 +34,11 @@ export function Editor() {
       renderer.domElement,
       container.clientWidth / container.clientHeight,
     );
+
+    // Store refs for access outside this effect
+    rendererRef.current = renderer;
+    sceneRef.current = editorScene;
+    cameraRef.current = editorCamera;
 
     // ── Post-processing ───────────────────────────────────────────────────
     const composer = new EffectComposer(renderer);
@@ -56,12 +64,10 @@ export function Editor() {
     window.addEventListener("resize", onResize);
 
     // ── Render loop ───────────────────────────────────────────────────────
-    const clock = new THREE.Clock();
     let frameId = 0;
 
     function animate() {
       frameId = requestAnimationFrame(animate);
-      clock.getDelta();
       editorCamera.update();
       composer.render();
     }
@@ -71,9 +77,15 @@ export function Editor() {
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener("resize", onResize);
+      editorCamera.dispose();
+      editorScene.dispose();
       renderer.dispose();
       composer.dispose();
       container.removeChild(renderer.domElement);
+
+      rendererRef.current = null;
+      sceneRef.current = null;
+      cameraRef.current = null;
     };
   }, []);
 

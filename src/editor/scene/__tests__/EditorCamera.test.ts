@@ -59,4 +59,10 @@ describe("EditorCamera", () => {
     const cam = new EditorCamera(makeCanvas(), 1);
     expect(cam.controls.enableDamping).toBe(true);
   });
+
+  it("dispose() disposes OrbitControls", () => {
+    const cam = new EditorCamera(makeCanvas(), 1);
+    // OrbitControls.dispose removes event listeners — just verify it doesn't throw
+    expect(() => cam.dispose()).not.toThrow();
+  });
 });

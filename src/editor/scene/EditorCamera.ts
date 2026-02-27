@@ -71,4 +71,9 @@ export class EditorCamera {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
+
+  /** Dispose of controls and release event listeners. */
+  dispose(): void {
+    this.controls.dispose();
+  }
 }
