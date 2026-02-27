@@ -13,7 +13,12 @@ import { useEditorContext } from "../EditorContext";
 type ViewportTab = "scene" | "baked";
 
 export function ViewportPanel(_props: IDockviewPanelProps) {
-  const { editorScene, editorCamera } = useEditorContext();
+  const {
+    editorScene,
+    editorCamera,
+    selectionManager,
+    transformSystem,
+  } = useEditorContext();
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const composerRef = useRef<EffectComposer | null>(null);
@@ -39,6 +44,9 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     // Re-attach OrbitControls to the real renderer canvas
     editorCamera.attachToCanvas(renderer.domElement);
 
+    // Initialize TransformSystem with the real canvas
+    transformSystem.init(renderer.domElement);
+
     // Post-processing
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(editorScene.getScene(), editorCamera.camera));
@@ -55,6 +63,21 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
 
     // Camera aspect
     editorCamera.resize(w, h);
+
+    // ── Mouse click handler for selection ────────────────────────────────
+    const onCanvasClick = (event: MouseEvent) => {
+      // Only handle primary button clicks (not drag releases)
+      if (event.button !== 0) return;
+      selectionManager.handleClick(event, renderer.domElement);
+      transformSystem.attachToSelection();
+    };
+    renderer.domElement.addEventListener("click", onCanvasClick);
+
+    // ── Keyboard shortcuts for transform tools ──────────────────────────
+    const onKeyDown = (event: KeyboardEvent) => {
+      transformSystem.handleKeyDown(event);
+    };
+    window.addEventListener("keydown", onKeyDown);
 
     // ── ResizeObserver for panel resizes ─────────────────────────────────
     const resizeObserver = new ResizeObserver((entries) => {
@@ -73,6 +96,7 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     function animate() {
       frameId = requestAnimationFrame(animate);
       editorCamera.update();
+      selectionManager.tick();
       composer.render();
     }
     animate();
@@ -81,6 +105,8 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     return () => {
       cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener("click", onCanvasClick);
+      window.removeEventListener("keydown", onKeyDown);
       renderer.dispose();
       composer.dispose();
       if (container.contains(renderer.domElement)) {
@@ -89,7 +115,7 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
       rendererRef.current = null;
       composerRef.current = null;
     };
-  }, [editorScene, editorCamera]);
+  }, [editorScene, editorCamera, selectionManager, transformSystem]);
 
   return (
     <div className="viewport-panel">

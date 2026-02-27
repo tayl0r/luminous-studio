@@ -5,6 +5,9 @@ import "dockview/dist/styles/dockview.css";
 import { EditorScene } from "./scene/EditorScene";
 import { EditorCamera } from "./scene/EditorCamera";
 import { EditorStore } from "./store/EditorStore";
+import { SelectionManager } from "./systems/SelectionManager";
+import { TransformSystem } from "./systems/TransformSystem";
+import { SnapManager } from "./systems/SnapManager";
 import { EditorContext, type EditorContextValue } from "./EditorContext";
 
 import { HierarchyPanel } from "./panels/HierarchyPanel";
@@ -28,15 +31,29 @@ const components = {
 export function Editor() {
   const [ctx, setCtx] = useState<EditorContextValue | null>(null);
 
-  // Construct EditorScene + EditorCamera + EditorStore in an effect (safe for Strict Mode)
+  // Construct EditorScene + EditorCamera + EditorStore + systems in an effect (safe for Strict Mode)
   useEffect(() => {
     const scene = new EditorScene();
     const tempCanvas = document.createElement("canvas");
     const camera = new EditorCamera(tempCanvas, 1);
     const store = new EditorStore(scene);
-    setCtx({ editorScene: scene, editorCamera: camera, editorStore: store });
+    const snapMgr = new SnapManager(store);
+    const selectionMgr = new SelectionManager(scene, camera, store);
+    const transformSys = new TransformSystem(scene, camera, store, snapMgr);
+
+    setCtx({
+      editorScene: scene,
+      editorCamera: camera,
+      editorStore: store,
+      selectionManager: selectionMgr,
+      transformSystem: transformSys,
+      snapManager: snapMgr,
+    });
 
     return () => {
+      transformSys.dispose();
+      selectionMgr.dispose();
+      snapMgr.dispose();
       camera.dispose();
       scene.dispose();
     };

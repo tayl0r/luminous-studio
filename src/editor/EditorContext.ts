@@ -2,13 +2,19 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import type { EditorScene } from "./scene/EditorScene";
 import type { EditorCamera } from "./scene/EditorCamera";
 import type { EditorStore } from "./store/EditorStore";
+import type { SelectionManager } from "./systems/SelectionManager";
+import type { TransformSystem } from "./systems/TransformSystem";
+import type { SnapManager } from "./systems/SnapManager";
 
-// ─── Editor context — shares scene, camera, and store across panels ─────────
+// ─── Editor context — shares scene, camera, store, and systems across panels ─
 
 export interface EditorContextValue {
   editorScene: EditorScene;
   editorCamera: EditorCamera;
   editorStore: EditorStore;
+  selectionManager: SelectionManager;
+  transformSystem: TransformSystem;
+  snapManager: SnapManager;
 }
 
 export const EditorContext = createContext<EditorContextValue | null>(null);

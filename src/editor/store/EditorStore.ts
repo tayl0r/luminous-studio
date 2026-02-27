@@ -6,6 +6,8 @@ import { createObject3D, createGeometry, disposeObject, buildSceneGraph } from "
 
 // ─── EditorStore — central state for the prefab hierarchy ───────────────────
 
+export type ToolMode = "pan" | "translate" | "rotate" | "scale";
+export type TransformSpace = "world" | "local";
 export type StoreListener = () => void;
 
 export class EditorStore {
@@ -19,6 +21,15 @@ export class EditorStore {
 
   /** Maps PrefabNode ID -> Three.js Object3D. */
   sceneObjects: Map<string, THREE.Object3D> = new Map();
+
+  /** Current transform gizmo mode. */
+  toolMode: ToolMode = "translate";
+
+  /** Whether snapping is enabled for transform operations. */
+  snapEnabled: boolean = false;
+
+  /** Transform space: world or local axes. */
+  transformSpace: TransformSpace = "world";
 
   /** Subscription listeners (for useSyncExternalStore). */
   private listeners: Set<StoreListener> = new Set();
@@ -264,6 +275,29 @@ export class EditorStore {
   deselectAll(): void {
     if (this.selectedIds.size === 0) return;
     this.selectedIds.clear();
+    this.notify();
+  }
+
+  // ── Tool / snap / space state ─────────────────────────────────────────
+
+  /** Set the active transform tool mode. */
+  setToolMode(mode: ToolMode): void {
+    if (this.toolMode === mode) return;
+    this.toolMode = mode;
+    this.notify();
+  }
+
+  /** Toggle snapping on/off. */
+  setSnapEnabled(enabled: boolean): void {
+    if (this.snapEnabled === enabled) return;
+    this.snapEnabled = enabled;
+    this.notify();
+  }
+
+  /** Set transform space (world or local). */
+  setTransformSpace(space: TransformSpace): void {
+    if (this.transformSpace === space) return;
+    this.transformSpace = space;
     this.notify();
   }
 
