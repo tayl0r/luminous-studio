@@ -33,7 +33,7 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
   const [isBaking, setIsBaking] = useState(false);
   const [bakeError, setBakeError] = useState<string | null>(null);
   const [gridVisible, setGridVisible] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const isSaving = store.isSaving;
 
   // ── Baked view state ───────────────────────────────────────────────────
   const bakedContainerRef = useRef<HTMLDivElement>(null);

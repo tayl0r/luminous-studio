@@ -44,6 +44,9 @@ export class EditorStore {
   /** True if the scene has unsaved changes. */
   isDirty: boolean = false;
 
+  /** True while a save operation is in-flight. */
+  isSaving: boolean = false;
+
   /** Subscription listeners (for useSyncExternalStore). */
   private listeners: Set<StoreListener> = new Set();
 
@@ -603,14 +606,20 @@ export class EditorStore {
   async savePrefab(): Promise<boolean> {
     if (!this.currentPrefabName) return false;
 
+    this.isSaving = true;
+    this.notify();
+
     try {
       const data = serialize(this.prefabTree);
       await ApiClient.savePrefab(this.currentPrefabName, data);
       this.isDirty = false;
+      this.isSaving = false;
       this.notify();
       return true;
     } catch (e) {
       console.error("Failed to save prefab:", e);
+      this.isSaving = false;
+      this.notify();
       return false;
     }
   }
