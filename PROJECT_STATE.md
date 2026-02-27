@@ -73,9 +73,15 @@
 - HierarchyPanel — All actions (add/delete/duplicate/reparent) go through commands.
 - 290 tests passing (83 new: 24 UndoManager, 13 TransformCmd, 17 PropertyCmd, 29 HierarchyCmd).
 
+### Phase 8: Project Explorer ✅
+- ProjectExplorer.tsx — Full panel: fetch/list prefabs, double-click open, "New" button with prompt, right-click context menu (rename/delete/duplicate). Currently-open highlight, dirty indicator (*). Duplicate handles name collisions (Copy, Copy 2, etc.). Delete clears scene when active. New prefab rolls back on save failure.
+- EditorStore — Added: currentPrefabName, isDirty, setDirty(), clearScene() (disposes all, resets undo), loadPrefab() (clears + rebuilds), newPrefab(), setCurrentPrefabName(). All 13 mutation methods set isDirty.
+- Basic deserializer in ProjectExplorer for JSON→PrefabNode conversion (Phase 9 builds full PrefabSerializer).
+- 337 tests passing (40 store prefab + 7 explorer tests).
+
 ## Current Phase
 
-**Phase 8: Project Explorer**
+**Phase 9: Persistence (Save/Load)**
 
 ## Phase Dependency Graph
 
@@ -121,8 +127,8 @@ Phase 1 (Foundation)
 - [x] Grid snapping (position, rotation, scale)
 - [x] Undo/Redo (command pattern)
 - [x] TransformCommand, PropertyCommand, HierarchyCommand
-- [ ] Project Explorer (list, open, create, rename, delete, duplicate)
-- [ ] Dirty state indicator
+- [x] Project Explorer (list, open, create, rename, delete, duplicate)
+- [x] Dirty state indicator
 - [ ] Save/Load (Ctrl+S, PrefabSerializer)
 - [ ] beforeunload warning
 - [ ] Baking pipeline (merge geometries, vertex colors, GLB export)
