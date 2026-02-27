@@ -16,9 +16,18 @@
 - 20 unit tests (Grid, EditorScene, EditorCamera) — all passing.
 - Deps added: react, react-dom, @types/react, @types/react-dom, vitest, jsdom.
 
+### Phase 2: Backend API ✅
+- server/api.ts — Vite dev server plugin with 7 endpoints (list, load, save, duplicate, rename, delete, bake). Path traversal prevention via sanitizeName(). Configurable base dir for test isolation. Async ensureDirs() properly awaited.
+- ApiClient.ts — Typed fetch wrappers for all 7 endpoints. Throws ApiError with status/statusText/body. Body read as text first to avoid stream double-consumption.
+- Rename also renames baked GLB to avoid orphans.
+- fileExists() uses access() not readFile().
+- data/prefabs/ and data/prefabs/baked/ directories with .gitkeep, contents gitignored.
+- 27 API tests + 12 ApiClient tests — all passing.
+- Deps added: @types/node.
+
 ## Current Phase
 
-**Phase 2: Backend API**
+**Phase 3: Panel System & Layout**
 
 ## Phase Dependency Graph
 
@@ -42,8 +51,8 @@ Phase 1 (Foundation)
 - [x] Bloom post-processing
 - [x] Grid with toggle
 - [x] React mount + Editor component
-- [ ] Backend API (7 endpoints)
-- [ ] ApiClient (typed fetch wrappers)
+- [x] Backend API (7 endpoints)
+- [x] ApiClient (typed fetch wrappers)
 - [ ] Dockview panel layout (4 panels)
 - [ ] Dark/neon theme for panels
 - [ ] Prefab hierarchy tree UI
@@ -83,6 +92,8 @@ Phase 1 (Foundation)
 | State Management | TBD (Zustand or EventTarget) | Phase 4 | Executor decides based on complexity. Keep it simple. |
 | Scene/Camera Refs | useRef in Editor.tsx | Phase 1 | Scene, camera, and renderer stored in useRef for access by future phases. |
 | Resize Strategy | window resize (Phase 1), needs ResizeObserver in Phase 3 | Phase 1 | Window resize sufficient for full-screen; Phase 3 dockview panels will need ResizeObserver. |
+| Bake endpoint format | `POST /api/bake?name=prefabName` with binary body | Phase 2 | Design doc says name in body, but can't mix JSON + binary. Query param is correct approach. |
+| API test isolation | Temp dirs via mkdtemp | Phase 2 | Tests use isolated temp directories, never touch real data/prefabs/. |
 
 ## Known Issues
 
