@@ -322,61 +322,6 @@ export class TransformSystem {
     this.store.updateTransform(id, "scale", [scl.x, scl.y, scl.z]);
   }
 
-  /** Handle keyboard shortcuts for tool mode switching and undo/redo. */
-  handleKeyDown(event: KeyboardEvent): void {
-    // Ignore if typing in an input field
-    const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
-      return;
-    }
-
-    // Ctrl/Cmd shortcuts
-    const isCtrlOrMeta = event.ctrlKey || event.metaKey;
-
-    // Save: Ctrl+S
-    if (isCtrlOrMeta && event.key.toLowerCase() === "s") {
-      event.preventDefault();
-      this.store.savePrefab();
-      return;
-    }
-
-    // Undo/Redo shortcuts
-    if (isCtrlOrMeta && event.key.toLowerCase() === "z") {
-      event.preventDefault();
-      if (event.shiftKey) {
-        this.store.redo();
-      } else {
-        this.store.undo();
-      }
-      this.attachToSelection();
-      return;
-    }
-    if (isCtrlOrMeta && event.key.toLowerCase() === "y") {
-      event.preventDefault();
-      this.store.redo();
-      this.attachToSelection();
-      return;
-    }
-
-    switch (event.key.toLowerCase()) {
-      case "w":
-        this.setMode("translate");
-        break;
-      case "e":
-        this.setMode("rotate");
-        break;
-      case "r":
-        this.setMode("scale");
-        break;
-      case "q":
-        this.setMode("pan");
-        break;
-      case " ":
-        this.toggleSpace();
-        break;
-    }
-  }
-
   dispose(): void {
     this.destroyPivot();
 

@@ -10,6 +10,7 @@ import type { IDockviewPanelProps } from "dockview";
 
 import { useEditorContext, useEditorStore } from "../EditorContext";
 import { bake } from "../persistence/BakingPipeline";
+import type { ToolMode } from "../store/EditorStore";
 
 // ─── Viewport panel — hosts the Three.js renderer canvas ─────────────────────
 
@@ -31,6 +32,8 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
   const [isBaking, setIsBaking] = useState(false);
   const [bakeError, setBakeError] = useState<string | null>(null);
+  const [gridVisible, setGridVisible] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
   // ── Baked view state ───────────────────────────────────────────────────
   const bakedContainerRef = useRef<HTMLDivElement>(null);
@@ -135,12 +138,6 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
     };
     renderer.domElement.addEventListener("click", onCanvasClick);
 
-    // ── Keyboard shortcuts for transform tools ──────────────────────────
-    const onKeyDown = (event: KeyboardEvent) => {
-      transformSystem.handleKeyDown(event);
-    };
-    window.addEventListener("keydown", onKeyDown);
-
     // ── ResizeObserver for panel resizes ─────────────────────────────────
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -170,7 +167,6 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("click", onCanvasClick);
-      window.removeEventListener("keydown", onKeyDown);
       renderer.dispose();
       composer.dispose();
       if (container.contains(renderer.domElement)) {
@@ -375,6 +371,36 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
 
   const noPrefabOpen = !store.currentPrefabName;
 
+  // ── Toolbar action handlers ────────────────────────────────────────────
+  const handleToolMode = useCallback((mode: ToolMode) => {
+    transformSystem.setMode(mode);
+  }, [transformSystem]);
+
+  const handleSnapToggle = useCallback(() => {
+    store.setSnapEnabled(!store.snapEnabled);
+    transformSystem.syncFromStore();
+  }, [store, transformSystem]);
+
+  const handleGridToggle = useCallback(() => {
+    const visible = editorScene.grid.toggle();
+    setGridVisible(visible);
+  }, [editorScene]);
+
+  // ── Tool mode display labels ──────────────────────────────────────────
+  const toolModeLabel: Record<ToolMode, string> = {
+    pan: "Pan",
+    translate: "Move",
+    rotate: "Rotate",
+    scale: "Scale",
+  };
+
+  const toolModeKey: Record<ToolMode, string> = {
+    pan: "Q",
+    translate: "W",
+    rotate: "E",
+    scale: "R",
+  };
+
   return (
     <div className="viewport-panel">
       <div className="viewport-tabs">
@@ -400,6 +426,37 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
         </button>
       </div>
 
+      {/* ── Viewport toolbar ──────────────────────────────────────────── */}
+      {activeTab === "scene" && (
+        <div className="viewport-toolbar" data-testid="viewport-toolbar">
+          {(["pan", "translate", "rotate", "scale"] as ToolMode[]).map((mode) => (
+            <button
+              key={mode}
+              className={`viewport-tool-btn ${store.toolMode === mode ? "viewport-tool-btn-active" : ""}`}
+              onClick={() => handleToolMode(mode)}
+              title={`${toolModeLabel[mode]} (${toolModeKey[mode]})`}
+            >
+              {toolModeKey[mode]}
+            </button>
+          ))}
+          <span className="viewport-toolbar-divider" />
+          <button
+            className={`viewport-tool-btn ${store.snapEnabled ? "viewport-tool-btn-active" : ""}`}
+            onClick={handleSnapToggle}
+            title="Toggle snapping"
+          >
+            SNAP
+          </button>
+          <button
+            className={`viewport-tool-btn ${gridVisible ? "viewport-tool-btn-active" : ""}`}
+            onClick={handleGridToggle}
+            title="Toggle grid"
+          >
+            GRID
+          </button>
+        </div>
+      )}
+
       {/* Always mount the canvas container so Three.js stays alive across tab switches */}
       <div
         ref={containerRef}
@@ -413,6 +470,13 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
         className="viewport-canvas-container"
         style={{ display: activeTab === "baked" ? "block" : "none" }}
       />
+
+      {/* ── Empty state ───────────────────────────────────────────────── */}
+      {noPrefabOpen && activeTab === "scene" && (
+        <div className="viewport-empty-state" data-testid="viewport-empty-state">
+          Open or create a prefab to begin
+        </div>
+      )}
 
       {activeTab === "baked" && !hasBakedContent && !isBaking && !bakeError && (
         <div className="viewport-baked-placeholder">
@@ -429,6 +493,28 @@ export function ViewportPanel(_props: IDockviewPanelProps) {
       {activeTab === "baked" && bakeError && (
         <div className="viewport-baked-placeholder viewport-bake-error">
           {bakeError}
+        </div>
+      )}
+
+      {/* ── Saving spinner ────────────────────────────────────────────── */}
+      {isSaving && (
+        <div className="viewport-saving-overlay">
+          <span className="bake-spinner" /> Saving...
+        </div>
+      )}
+
+      {/* ── Status bar ────────────────────────────────────────────────── */}
+      {activeTab === "scene" && (
+        <div className="viewport-status-bar" data-testid="viewport-status-bar">
+          <span className="viewport-status-item viewport-status-tool">
+            {toolModeLabel[store.toolMode]}
+          </span>
+          <span className="viewport-status-item">
+            Snap: {store.snapEnabled ? "ON" : "OFF"}
+          </span>
+          <span className="viewport-status-item">
+            Sel: {store.selectedIds.size}
+          </span>
         </div>
       )}
     </div>

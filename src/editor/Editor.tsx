@@ -8,6 +8,7 @@ import { EditorStore } from "./store/EditorStore";
 import { SelectionManager } from "./systems/SelectionManager";
 import { TransformSystem } from "./systems/TransformSystem";
 import { SnapManager } from "./systems/SnapManager";
+import { HotkeyManager } from "./hotkeys/HotkeyManager";
 import { EditorContext, type EditorContextValue } from "./EditorContext";
 
 import { HierarchyPanel } from "./panels/HierarchyPanel";
@@ -40,6 +41,13 @@ export function Editor() {
     const snapMgr = new SnapManager(store);
     const selectionMgr = new SelectionManager(scene, camera, store);
     const transformSys = new TransformSystem(scene, camera, store, snapMgr);
+    const hotkeyMgr = new HotkeyManager({
+      store,
+      camera,
+      transformSystem: transformSys,
+      grid: scene.grid,
+    });
+    hotkeyMgr.attach();
 
     setCtx({
       editorScene: scene,
@@ -51,6 +59,7 @@ export function Editor() {
     });
 
     return () => {
+      hotkeyMgr.dispose();
       transformSys.dispose();
       selectionMgr.dispose();
       snapMgr.dispose();

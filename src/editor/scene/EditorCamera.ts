@@ -51,27 +51,61 @@ export class EditorCamera {
     this.controls.enabled = false;
   }
 
-  /** Focus the camera on a set of objects, fitting them in view. */
+  /** Active focus animation frame ID (0 = no animation). */
+  private focusAnimationId = 0;
+
+  /**
+   * Focus the camera on a set of objects, fitting them in view.
+   * Animates the transition over ~200ms using lerp.
+   */
   focusOn(objects: THREE.Object3D[]): void {
     if (objects.length === 0) return;
+
+    // Cancel any in-progress focus animation
+    if (this.focusAnimationId) {
+      cancelAnimationFrame(this.focusAnimationId);
+      this.focusAnimationId = 0;
+    }
 
     const box = new THREE.Box3();
     for (const obj of objects) {
       box.expandByObject(obj);
     }
 
-    const center = box.getCenter(new THREE.Vector3());
+    const targetCenter = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z);
     const distance = Math.max(maxDim * 1.5, MIN_DISTANCE);
 
-    this.controls.target.copy(center);
-    this.camera.position.set(
-      center.x,
-      center.y + distance * 0.7,
-      center.z + distance * 0.7,
+    const targetPos = new THREE.Vector3(
+      targetCenter.x,
+      targetCenter.y + distance * 0.7,
+      targetCenter.z + distance * 0.7,
     );
-    this.controls.update();
+
+    const startPos = this.camera.position.clone();
+    const startTarget = this.controls.target.clone();
+    const duration = 200; // ms
+    const startTime = performance.now();
+
+    const animate = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / duration, 1);
+      // Smooth ease-out: t' = 1 - (1 - t)^2
+      const eased = 1 - (1 - t) * (1 - t);
+
+      this.camera.position.lerpVectors(startPos, targetPos, eased);
+      this.controls.target.lerpVectors(startTarget, targetCenter, eased);
+      this.controls.update();
+
+      if (t < 1) {
+        this.focusAnimationId = requestAnimationFrame(animate);
+      } else {
+        this.focusAnimationId = 0;
+      }
+    };
+
+    this.focusAnimationId = requestAnimationFrame(animate);
   }
 
   /** Update controls (call once per frame). */
@@ -87,6 +121,10 @@ export class EditorCamera {
 
   /** Dispose of controls and release event listeners. */
   dispose(): void {
+    if (this.focusAnimationId) {
+      cancelAnimationFrame(this.focusAnimationId);
+      this.focusAnimationId = 0;
+    }
     this.controls.dispose();
   }
 }

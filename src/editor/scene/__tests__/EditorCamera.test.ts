@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import * as THREE from "three";
 import { EditorCamera } from "../EditorCamera";
 
@@ -31,19 +31,38 @@ describe("EditorCamera", () => {
     expect(cam.camera.aspect).toBeCloseTo(1920 / 1080);
   });
 
-  it("focusOn() moves camera toward the objects", () => {
+  it("focusOn() schedules animation and eventually moves camera toward objects", () => {
+    // focusOn now uses requestAnimationFrame for animation
+    // Simulate a completed animation by invoking the rAF callback with time > duration
+    const rafCallbacks: Array<(time: number) => void> = [];
+    const rafSpy = vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb as (time: number) => void);
+      return rafCallbacks.length;
+    });
+    const perfSpy = vi.spyOn(performance, "now").mockReturnValue(0);
+
     const cam = new EditorCamera(makeCanvas(), 1);
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(2, 2, 2),
       new THREE.MeshBasicMaterial(),
     );
     mesh.position.set(10, 0, 10);
-    const posBefore = cam.camera.position.clone();
+
     cam.focusOn([mesh]);
-    expect(cam.camera.position).not.toEqual(posBefore);
+
+    // First rAF should have been scheduled
+    expect(rafCallbacks.length).toBe(1);
+
+    // Simulate completing the animation (time = startTime + 200ms)
+    perfSpy.mockReturnValue(200);
+    rafCallbacks[0](200);
+
     // Camera target should be near the mesh center
     expect(cam.controls.target.x).toBeCloseTo(10, 0);
     expect(cam.controls.target.z).toBeCloseTo(10, 0);
+
+    rafSpy.mockRestore();
+    perfSpy.mockRestore();
   });
 
   it("focusOn() with empty array is a no-op", () => {
@@ -71,6 +90,66 @@ describe("EditorCamera", () => {
     expect(cam.controls.target.x).toBeCloseTo(5);
     expect(cam.controls.target.y).toBeCloseTo(3);
     expect(cam.controls.target.z).toBeCloseTo(7);
+  });
+
+  it("focusOn() animation interpolates camera position at midpoint", () => {
+    const rafCallbacks: Array<(time: number) => void> = [];
+    const rafSpy = vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb as (time: number) => void);
+      return rafCallbacks.length;
+    });
+    const perfSpy = vi.spyOn(performance, "now").mockReturnValue(0);
+
+    const cam = new EditorCamera(makeCanvas(), 1);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 2, 2),
+      new THREE.MeshBasicMaterial(),
+    );
+    mesh.position.set(10, 0, 10);
+    const startPos = cam.camera.position.clone();
+
+    cam.focusOn([mesh]);
+    expect(rafCallbacks.length).toBe(1);
+
+    // Simulate midpoint of animation (100ms)
+    perfSpy.mockReturnValue(100);
+    rafCallbacks[0](100);
+
+    // Camera should be between start and end positions (not at start, not fully at end)
+    const currentPos = cam.camera.position;
+    // At 50% time with ease-out, t' = 1 - (1-0.5)^2 = 0.75
+    // So position should be closer to the end than the start
+    expect(currentPos.x).not.toBeCloseTo(startPos.x, 0);
+
+    // Another rAF should be scheduled (animation not complete)
+    expect(rafCallbacks.length).toBe(2);
+
+    rafSpy.mockRestore();
+    perfSpy.mockRestore();
+  });
+
+  it("focusOn() cancels previous animation when called again", () => {
+    const cancelSpy = vi.spyOn(globalThis, "cancelAnimationFrame");
+    const rafSpy = vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((cb) => {
+      return 42; // return a fake frame ID
+    });
+    const perfSpy = vi.spyOn(performance, "now").mockReturnValue(0);
+
+    const cam = new EditorCamera(makeCanvas(), 1);
+    const mesh1 = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    mesh1.position.set(5, 0, 5);
+    const mesh2 = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    mesh2.position.set(-5, 0, -5);
+
+    cam.focusOn([mesh1]);
+    cam.focusOn([mesh2]);
+
+    // Should have cancelled the first animation
+    expect(cancelSpy).toHaveBeenCalledWith(42);
+
+    cancelSpy.mockRestore();
+    rafSpy.mockRestore();
+    perfSpy.mockRestore();
   });
 
   it("dispose() disposes OrbitControls", () => {
