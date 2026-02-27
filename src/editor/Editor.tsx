@@ -10,6 +10,9 @@ import { TransformSystem } from "./systems/TransformSystem";
 import { SnapManager } from "./systems/SnapManager";
 import { HotkeyManager } from "./hotkeys/HotkeyManager";
 import { EditorContext, type EditorContextValue } from "./EditorContext";
+import { readUrlState, createUrlSync } from "./systems/UrlState";
+import * as ApiClient from "./persistence/ApiClient";
+import { deserialize } from "./persistence/PrefabSerializer";
 
 import { HierarchyPanel } from "./panels/HierarchyPanel";
 import { InspectorPanel } from "./panels/InspectorPanel";
@@ -67,6 +70,39 @@ export function Editor() {
       scene.dispose();
     };
   }, []);
+
+  // ── Restore URL state & keep URL in sync ────────────────────────────────
+  useEffect(() => {
+    if (!ctx) return;
+
+    const { editorStore: store, editorCamera: camera } = ctx;
+
+    // Restore state from URL on first load
+    const urlState = readUrlState();
+
+    if (urlState.camera) {
+      const { pos, target } = urlState.camera;
+      camera.camera.position.set(pos[0], pos[1], pos[2]);
+      camera.controls.target.set(target[0], target[1], target[2]);
+      camera.controls.update();
+    }
+
+    if (urlState.prefab) {
+      ApiClient.loadPrefab(urlState.prefab)
+        .then((data) => {
+          const rootNode = deserialize(data);
+          store.loadPrefab(urlState.prefab!, rootNode);
+          if (urlState.selectedId && store.findNode(urlState.selectedId)) {
+            store.selectNode(urlState.selectedId);
+          }
+        })
+        .catch((e) => console.error("Failed to restore prefab from URL:", e));
+    }
+
+    // Sync editor state → URL (debounced)
+    const disposeSync = createUrlSync(store, camera);
+    return disposeSync;
+  }, [ctx]);
 
   // ── Layout configuration via onReady ────────────────────────────────────
   //
