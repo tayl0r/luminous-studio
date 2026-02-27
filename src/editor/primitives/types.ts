@@ -54,7 +54,11 @@ export function createDefaultNode(type: NodeType, name?: string): PrefabNode {
     id: crypto.randomUUID(),
     name: name ?? NODE_TYPE_LABELS[type],
     type,
-    transform: { ...DEFAULT_TRANSFORM },
+    transform: {
+      position: [...DEFAULT_TRANSFORM.position],
+      rotation: [...DEFAULT_TRANSFORM.rotation],
+      scale: [...DEFAULT_TRANSFORM.scale],
+    },
     children: [],
   };
 

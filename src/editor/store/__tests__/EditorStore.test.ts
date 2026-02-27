@@ -289,6 +289,31 @@ describe("EditorStore", () => {
       expect(store.sceneObjects.has(clone.children[0].id)).toBe(true);
     });
 
+    it("cloned node transform arrays are independent from the original", () => {
+      const store = createStore();
+      const node = store.addNode(store.prefabTree.id, "cube")!;
+      node.transform.position[0] = 5;
+      node.transform.rotation[1] = 45;
+      node.transform.scale[2] = 3;
+
+      const clone = store.duplicateNode(node.id)!;
+
+      // Verify the clone copied the current values
+      expect(clone.transform.position[0]).toBe(5);
+      expect(clone.transform.rotation[1]).toBe(45);
+      expect(clone.transform.scale[2]).toBe(3);
+
+      // Mutate the original's arrays in-place
+      node.transform.position[0] = 99;
+      node.transform.rotation[1] = 99;
+      node.transform.scale[2] = 99;
+
+      // Clone must be unaffected
+      expect(clone.transform.position[0]).toBe(5);
+      expect(clone.transform.rotation[1]).toBe(45);
+      expect(clone.transform.scale[2]).toBe(3);
+    });
+
     it("cannot duplicate root", () => {
       const store = createStore();
       expect(store.duplicateNode(store.prefabTree.id)).toBeNull();

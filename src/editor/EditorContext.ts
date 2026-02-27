@@ -28,9 +28,6 @@ export function useEditorContext(): EditorContextValue {
  */
 export function useEditorStore(): EditorStore {
   const { editorStore } = useEditorContext();
-  useSyncExternalStore(
-    (cb) => editorStore.subscribe(cb),
-    () => editorStore.getSnapshot(),
-  );
+  useSyncExternalStore(editorStore.subscribe, editorStore.getSnapshot);
   return editorStore;
 }

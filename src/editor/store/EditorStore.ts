@@ -46,16 +46,16 @@ export class EditorStore {
 
   // ── Subscription API (for useSyncExternalStore) ─────────────────────────
 
-  subscribe(listener: StoreListener): () => void {
+  subscribe = (listener: StoreListener): (() => void) => {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
-  }
+  };
 
-  getSnapshot(): number {
+  getSnapshot = (): number => {
     return this.version;
-  }
+  };
 
   private notify(): void {
     this.version++;
@@ -231,7 +231,11 @@ export class EditorStore {
     return {
       ...node,
       id: crypto.randomUUID(),
-      transform: { ...node.transform },
+      transform: {
+        position: [...node.transform.position],
+        rotation: [...node.transform.rotation],
+        scale: [...node.transform.scale],
+      },
       geometryParams: node.geometryParams ? { ...node.geometryParams } : undefined,
       children: node.children.map((c) => this.deepCloneNode(c)),
     };

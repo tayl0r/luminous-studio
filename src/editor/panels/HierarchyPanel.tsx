@@ -228,8 +228,6 @@ function InlineRenameInput({
   initialValue: string;
   onSubmit: (value: string) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-
   return (
     <input
       ref={(el) => {
