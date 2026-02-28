@@ -19,12 +19,20 @@ const PRESET_OFFSETS: Record<CameraPreset, (d: number) => THREE.Vector3> = {
   right:       (d) => new THREE.Vector3(d, 0, 0),
   top:         (d) => new THREE.Vector3(0, d, 0.001),
   down:        (d) => new THREE.Vector3(0, -d, 0.001),
-  perspective: (d) => new THREE.Vector3(0, d * 0.823, d * 0.569),
+  perspective: (d) => new THREE.Vector3(-d * 0.402, d * 0.823, d * 0.402),
 };
 
 export class EditorCamera {
   readonly camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
+
+  /** External change listeners — survive controls re-creation. */
+  private changeListeners: Set<() => void> = new Set();
+
+  /** Bound handler forwarding OrbitControls "change" to our listeners. */
+  private readonly onControlsChange = () => {
+    for (const fn of this.changeListeners) fn();
+  };
 
   constructor(canvas: HTMLCanvasElement, aspect: number) {
     this.camera = new THREE.PerspectiveCamera(55, aspect, 0.1, 200);
@@ -39,6 +47,7 @@ export class EditorCamera {
   /** Re-attach OrbitControls to a new canvas (e.g. after panel migration). */
   attachToCanvas(canvas: HTMLCanvasElement): void {
     const oldTarget = this.controls.target.clone();
+    this.controls.removeEventListener("change", this.onControlsChange);
     this.controls.dispose();
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.target.copy(oldTarget);
@@ -51,6 +60,13 @@ export class EditorCamera {
     this.controls.minDistance = MIN_DISTANCE;
     this.controls.maxDistance = MAX_DISTANCE;
     this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
+    this.controls.addEventListener("change", this.onControlsChange);
+  }
+
+  /** Subscribe to camera changes (survives controls re-creation). Returns unsubscribe function. */
+  onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => { this.changeListeners.delete(listener); };
   }
 
   /** Enable camera interaction. */
@@ -188,6 +204,8 @@ export class EditorCamera {
       cancelAnimationFrame(this.focusAnimationId);
       this.focusAnimationId = 0;
     }
+    this.controls.removeEventListener("change", this.onControlsChange);
     this.controls.dispose();
+    this.changeListeners.clear();
   }
 }

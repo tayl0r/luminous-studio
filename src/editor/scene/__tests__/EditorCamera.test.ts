@@ -157,4 +157,43 @@ describe("EditorCamera", () => {
     // OrbitControls.dispose removes event listeners — just verify it doesn't throw
     expect(() => cam.dispose()).not.toThrow();
   });
+
+  // ── onChange() listener lifecycle ────────────────────────────────────
+
+  it("onChange() listener survives attachToCanvas()", () => {
+    const cam = new EditorCamera(makeCanvas(), 1);
+    const spy = vi.fn();
+    cam.onChange(spy);
+
+    cam.controls.dispatchEvent({ type: "change" });
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    // Re-attach to a new canvas (disposes old controls, creates new ones)
+    cam.attachToCanvas(makeCanvas());
+
+    cam.controls.dispatchEvent({ type: "change" });
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("onChange() unsubscribe stops delivery", () => {
+    const cam = new EditorCamera(makeCanvas(), 1);
+    const spy = vi.fn();
+    const unsub = cam.onChange(spy);
+
+    cam.controls.dispatchEvent({ type: "change" });
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    unsub();
+    cam.controls.dispatchEvent({ type: "change" });
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("dispose() clears onChange listeners", () => {
+    const cam = new EditorCamera(makeCanvas(), 1);
+    const spy = vi.fn();
+    cam.onChange(spy);
+
+    cam.dispose();
+    expect(spy).not.toHaveBeenCalled();
+  });
 });

@@ -73,9 +73,7 @@ export function createUrlSync(store: EditorStore, camera: EditorCamera): () => v
   };
 
   const unsubStore = store.subscribe(schedule);
-
-  const onCameraChange = () => schedule();
-  camera.controls.addEventListener("change", onCameraChange);
+  const unsubCamera = camera.onChange(schedule);
 
   // Initial sync
   schedule();
@@ -83,6 +81,6 @@ export function createUrlSync(store: EditorStore, camera: EditorCamera): () => v
   return () => {
     if (timer !== null) clearTimeout(timer);
     unsubStore();
-    camera.controls.removeEventListener("change", onCameraChange);
+    unsubCamera();
   };
 }
