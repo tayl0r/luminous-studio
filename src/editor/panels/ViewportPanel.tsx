@@ -164,8 +164,9 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       editorCamera.update();
       selectionManager.tick();
       composer.render();
-      // Render gizmo on top without bloom
+      // Render gizmo on top without bloom (clear depth so gizmo is never occluded)
       renderer.autoClear = false;
+      renderer.clearDepth();
       renderer.render(transformSystem.gizmoScene, editorCamera.camera);
       renderer.autoClear = true;
     }

@@ -104,10 +104,8 @@ export class EditorCamera {
         this.focusAnimationId = requestAnimationFrame(animate);
       } else {
         this.focusAnimationId = 0;
-        if (this.polarAngleRelaxed) {
-          this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
-          this.polarAngleRelaxed = false;
-        }
+        // maxPolarAngle is restored at the entry of setPreset/focusOn,
+        // so we leave it relaxed here to avoid snapping back from "down" view.
       }
     };
 

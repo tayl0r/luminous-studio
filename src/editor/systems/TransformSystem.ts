@@ -25,7 +25,7 @@ export class TransformSystem {
   private helper: THREE.Object3D | null = null;
 
   /** Separate scene for the gizmo (rendered after bloom to avoid glow). */
-  gizmoScene: THREE.Scene = new THREE.Scene();
+  readonly gizmoScene: THREE.Scene = new THREE.Scene();
 
   /** Temporary pivot group used for multi-select transforms. */
   private pivot: THREE.Group | null = null;
@@ -47,8 +47,9 @@ export class TransformSystem {
   private onDraggingChanged: ((event: any) => void) | null = null;
   private onObjectChange: ((event: any) => void) | null = null;
 
-  /** rAF dedup flag for live inspector sync. */
+  /** rAF dedup flag and ID for live inspector sync. */
   private rafPending = false;
+  private rafId = 0;
 
   constructor(
     editorScene: EditorScene,
@@ -134,8 +135,9 @@ export class TransformSystem {
       // Throttled live sync to update inspector during drag
       if (!this.rafPending) {
         this.rafPending = true;
-        requestAnimationFrame(() => {
+        this.rafId = requestAnimationFrame(() => {
           this.rafPending = false;
+          this.rafId = 0;
           this.syncLiveTransforms();
         });
       }
@@ -343,14 +345,23 @@ export class TransformSystem {
           node.transform.scale = [scl.x, scl.y, scl.z];
         }
       }
+      this.store.isDirty = true;
       this.store.notifyChange();
     } else {
-      // Single select: store.updateTransform is a harmless no-op on the Three.js object
+      // Single select: write directly to PrefabNode (1 findNode + 1 notify instead of 3+3)
       const selectedIds = Array.from(this.store.selectedIds);
       if (selectedIds.length === 1) {
         const obj = this.store.sceneObjects.get(selectedIds[0]);
-        if (obj) {
-          this.syncObjectToStore(selectedIds[0], obj);
+        const node = obj ? this.store.findNode(selectedIds[0]) : null;
+        if (obj && node) {
+          const pos = obj.position;
+          const rot = obj.rotation;
+          const scl = obj.scale;
+          node.transform.position = [pos.x, pos.y, pos.z];
+          node.transform.rotation = [rot.x * RAD2DEG, rot.y * RAD2DEG, rot.z * RAD2DEG];
+          node.transform.scale = [scl.x, scl.y, scl.z];
+          this.store.isDirty = true;
+          this.store.notifyChange();
         }
       }
     }
@@ -378,6 +389,12 @@ export class TransformSystem {
 
   dispose(): void {
     this.destroyPivot();
+
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+      this.rafPending = false;
+    }
 
     if (this.controls) {
       if (this.onDraggingChanged) {
