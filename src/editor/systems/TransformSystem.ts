@@ -24,6 +24,9 @@ export class TransformSystem {
   /** The helper root (visual gizmo) added to the scene. */
   private helper: THREE.Object3D | null = null;
 
+  /** Separate scene for the gizmo (rendered after bloom to avoid glow). */
+  gizmoScene: THREE.Scene = new THREE.Scene();
+
   /** Temporary pivot group used for multi-select transforms. */
   private pivot: THREE.Group | null = null;
 
@@ -44,6 +47,9 @@ export class TransformSystem {
   private onDraggingChanged: ((event: any) => void) | null = null;
   private onObjectChange: ((event: any) => void) | null = null;
 
+  /** rAF dedup flag for live inspector sync. */
+  private rafPending = false;
+
   constructor(
     editorScene: EditorScene,
     editorCamera: EditorCamera,
@@ -61,13 +67,15 @@ export class TransformSystem {
     if (this.controls) return;
 
     this.controls = new TransformControls(this.editorCamera.camera, canvas);
+    this.controls.setSize(0.75);
     this.helper = this.controls.getHelper();
     this.helper.userData.isTransformHelper = true;
     // Mark the entire helper tree so raycasting can ignore it
     this.helper.traverse((child) => {
       child.userData.isTransformHelper = true;
     });
-    this.editorScene.getScene().add(this.helper);
+    // Add helper to separate gizmo scene (rendered after bloom to avoid glow)
+    this.gizmoScene.add(this.helper);
 
     // Disable OrbitControls while dragging gizmo
     this.onDraggingChanged = (event: any) => {
@@ -111,15 +119,26 @@ export class TransformSystem {
     };
     this.controls.addEventListener("dragging-changed", this.onDraggingChanged);
 
-    // Apply snapping during drag
+    // Apply snapping during drag + live inspector sync
     this.onObjectChange = () => {
-      if (!this.controls || !this.store.snapEnabled) return;
+      if (!this.controls) return;
 
       const obj = this.controls.object;
       if (!obj) return;
 
-      const mode = this.controls.mode as "translate" | "rotate" | "scale";
-      this.snapManager.applySnap(obj, mode);
+      if (this.store.snapEnabled) {
+        const mode = this.controls.mode as "translate" | "rotate" | "scale";
+        this.snapManager.applySnap(obj, mode);
+      }
+
+      // Throttled live sync to update inspector during drag
+      if (!this.rafPending) {
+        this.rafPending = true;
+        requestAnimationFrame(() => {
+          this.rafPending = false;
+          this.syncLiveTransforms();
+        });
+      }
     };
     this.controls.addEventListener("objectChange", this.onObjectChange);
 
@@ -302,6 +321,41 @@ export class TransformSystem {
     }
   }
 
+  /** Live-sync transforms to the store during gizmo drag (rAF-throttled). */
+  private syncLiveTransforms(): void {
+    if (this.pivot) {
+      // Multi-select: compute correct local transforms relative to each object's original parent
+      for (const child of this.pivotChildren) {
+        child.obj.updateWorldMatrix(true, false);
+        child.originalParent.updateWorldMatrix(true, false);
+        const parentInverse = child.originalParent.matrixWorld.clone().invert();
+        const localMatrix = child.obj.matrixWorld.clone().premultiply(parentInverse);
+        const pos = new THREE.Vector3();
+        const quat = new THREE.Quaternion();
+        const scl = new THREE.Vector3();
+        localMatrix.decompose(pos, quat, scl);
+        const euler = new THREE.Euler().setFromQuaternion(quat);
+        // Write directly to PrefabNode (not via store.updateTransform which touches Three.js objects)
+        const node = this.store.findNode(child.id);
+        if (node) {
+          node.transform.position = [pos.x, pos.y, pos.z];
+          node.transform.rotation = [euler.x * RAD2DEG, euler.y * RAD2DEG, euler.z * RAD2DEG];
+          node.transform.scale = [scl.x, scl.y, scl.z];
+        }
+      }
+      this.store.notifyChange();
+    } else {
+      // Single select: store.updateTransform is a harmless no-op on the Three.js object
+      const selectedIds = Array.from(this.store.selectedIds);
+      if (selectedIds.length === 1) {
+        const obj = this.store.sceneObjects.get(selectedIds[0]);
+        if (obj) {
+          this.syncObjectToStore(selectedIds[0], obj);
+        }
+      }
+    }
+  }
+
   /** Write a Three.js object's local transform back to the store as PrefabNode data. */
   private syncObjectToStore(id: string, obj: THREE.Object3D): void {
     const pos = obj.position;
@@ -337,7 +391,7 @@ export class TransformSystem {
     }
 
     if (this.helper) {
-      this.editorScene.getScene().remove(this.helper);
+      this.gizmoScene.remove(this.helper);
     }
 
     this.controls = null;

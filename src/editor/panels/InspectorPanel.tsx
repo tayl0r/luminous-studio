@@ -492,6 +492,7 @@ function GeometrySection({
           <NumberInput
             key={param.key}
             label={param.label}
+            labelWidth={72}
             value={currentValue}
             min={param.min}
             max={param.max}

@@ -10,6 +10,17 @@ const MIN_DISTANCE = 3;
 const MAX_DISTANCE = 120;
 const MAX_POLAR_ANGLE = Math.PI / 2 - 0.05; // prevent flipping under ground
 
+export type CameraPreset = "front" | "back" | "left" | "right" | "top" | "down";
+
+const PRESET_OFFSETS: Record<CameraPreset, (d: number) => THREE.Vector3> = {
+  front: (d) => new THREE.Vector3(0, 0, d),
+  back:  (d) => new THREE.Vector3(0, 0, -d),
+  left:  (d) => new THREE.Vector3(-d, 0, 0),
+  right: (d) => new THREE.Vector3(d, 0, 0),
+  top:   (d) => new THREE.Vector3(0, d, 0.001),
+  down:  (d) => new THREE.Vector3(0, -d, 0.001),
+};
+
 export class EditorCamera {
   readonly camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
@@ -54,6 +65,55 @@ export class EditorCamera {
   /** Active focus animation frame ID (0 = no animation). */
   private focusAnimationId = 0;
 
+  /** Whether the "down" preset relaxed maxPolarAngle (needs restoration). */
+  private polarAngleRelaxed = false;
+
+  /** Animate camera to a standard view preset, preserving orbit distance and target. */
+  setPreset(preset: CameraPreset): void {
+    // Cancel any in-progress animation and restore constraints
+    if (this.focusAnimationId) {
+      cancelAnimationFrame(this.focusAnimationId);
+      this.focusAnimationId = 0;
+    }
+    this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
+    this.polarAngleRelaxed = false;
+
+    if (preset === "down") {
+      this.controls.maxPolarAngle = Math.PI;
+      this.polarAngleRelaxed = true;
+    }
+
+    const target = this.controls.target.clone();
+    const distance = this.camera.position.distanceTo(target);
+    const offset = PRESET_OFFSETS[preset](distance);
+    const targetPos = target.clone().add(offset);
+
+    const startPos = this.camera.position.clone();
+    const duration = 200;
+    const startTime = performance.now();
+
+    const animate = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / duration, 1);
+      const eased = 1 - (1 - t) * (1 - t);
+
+      this.camera.position.lerpVectors(startPos, targetPos, eased);
+      this.controls.update();
+
+      if (t < 1) {
+        this.focusAnimationId = requestAnimationFrame(animate);
+      } else {
+        this.focusAnimationId = 0;
+        if (this.polarAngleRelaxed) {
+          this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
+          this.polarAngleRelaxed = false;
+        }
+      }
+    };
+
+    this.focusAnimationId = requestAnimationFrame(animate);
+  }
+
   /**
    * Focus the camera on a set of objects, fitting them in view.
    * Animates the transition over ~200ms using lerp.
@@ -61,10 +121,14 @@ export class EditorCamera {
   focusOn(objects: THREE.Object3D[]): void {
     if (objects.length === 0) return;
 
-    // Cancel any in-progress focus animation
+    // Cancel any in-progress animation and restore constraints
     if (this.focusAnimationId) {
       cancelAnimationFrame(this.focusAnimationId);
       this.focusAnimationId = 0;
+    }
+    if (this.polarAngleRelaxed) {
+      this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
+      this.polarAngleRelaxed = false;
     }
 
     const box = new THREE.Box3();

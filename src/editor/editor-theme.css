@@ -226,6 +226,17 @@
   margin: 0 4px;
 }
 
+/* ─── Viewport camera presets ──────────────────────────────────────────── */
+
+.viewport-camera-presets {
+  position: absolute;
+  bottom: 28px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  z-index: 2;
+}
+
 /* ─── Viewport status bar ──────────────────────────────────────────────── */
 
 .viewport-status-bar {

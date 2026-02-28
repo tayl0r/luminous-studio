@@ -11,6 +11,8 @@ export interface NumberInputProps {
   step?: number;
   /** CSS color for the label */
   labelColor?: string;
+  /** Fixed width in px for the label (overrides default 12px) */
+  labelWidth?: number;
   /** Display "—" and disable when mixed values in multi-select */
   mixed?: boolean;
 }
@@ -23,6 +25,7 @@ export function NumberInput({
   max,
   step = 0.1,
   labelColor,
+  labelWidth,
   mixed = false,
 }: NumberInputProps) {
   const dragStartRef = useRef<{ startX: number; startValue: number } | null>(null);
@@ -98,6 +101,7 @@ export function NumberInput({
           style={{
             color: labelColor,
             cursor: mixed ? "default" : "ew-resize",
+            ...(labelWidth !== undefined && { width: labelWidth, textAlign: "left" as const }),
           }}
           onPointerDown={handleLabelPointerDown}
           onPointerMove={handleLabelPointerMove}

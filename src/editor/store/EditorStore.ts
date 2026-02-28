@@ -91,6 +91,11 @@ export class EditorStore {
     }
   }
 
+  /** Public wrapper for notify — used by TransformSystem to trigger UI updates during gizmo drag. */
+  notifyChange(): void {
+    this.notify();
+  }
+
   // ── Node lookup helpers ─────────────────────────────────────────────────
 
   /** Find a node by ID in the tree. Returns null if not found. */

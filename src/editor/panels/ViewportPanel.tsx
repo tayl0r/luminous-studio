@@ -11,6 +11,7 @@ import type { IDockviewPanelProps } from "dockview";
 import { useEditorContext, useEditorStore } from "../EditorContext";
 import { bake } from "../persistence/BakingPipeline";
 import type { ToolMode } from "../store/EditorStore";
+import type { CameraPreset } from "../scene/EditorCamera";
 
 // ─── Viewport panel — hosts the Three.js renderer canvas ─────────────────────
 
@@ -114,7 +115,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       new THREE.Vector2(w, h),
       1.5,  // strength
       0.4,  // radius
-      0.0,  // threshold
+      0.3,  // threshold
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -163,6 +164,10 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       editorCamera.update();
       selectionManager.tick();
       composer.render();
+      // Render gizmo on top without bloom
+      renderer.autoClear = false;
+      renderer.render(transformSystem.gizmoScene, editorCamera.camera);
+      renderer.autoClear = true;
     }
     animate();
 
@@ -241,7 +246,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       new THREE.Vector2(w, h),
       1.5,
       0.4,
-      0.0,
+      0.3,
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -391,6 +396,10 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     setGridVisible(visible);
   }, [editorScene]);
 
+  const handleCameraPreset = useCallback((preset: CameraPreset) => {
+    editorCamera.setPreset(preset);
+  }, [editorCamera]);
+
   // ── Tool mode display labels ──────────────────────────────────────────
   const toolModeLabel: Record<ToolMode, string> = {
     pan: "Pan",
@@ -505,6 +514,29 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       {isSaving && (
         <div className="viewport-saving-overlay">
           <span className="bake-spinner" /> Saving...
+        </div>
+      )}
+
+      {/* ── Camera preset buttons ────────────────────────────────────── */}
+      {activeTab === "scene" && (
+        <div className="viewport-camera-presets">
+          {([
+            ["left", "L"],
+            ["right", "R"],
+            ["top", "T"],
+            ["down", "D"],
+            ["front", "F"],
+            ["back", "B"],
+          ] as [CameraPreset, string][]).map(([preset, label]) => (
+            <button
+              key={preset}
+              className="viewport-tool-btn"
+              onClick={() => handleCameraPreset(preset)}
+              title={`${preset.charAt(0).toUpperCase() + preset.slice(1)} view`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
 
