@@ -38,7 +38,6 @@ export function ViewportPanel(props: IDockviewPanelProps) {
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
   const [isBaking, setIsBaking] = useState(false);
   const [bakeError, setBakeError] = useState<string | null>(null);
-  const [gridVisible, setGridVisible] = useState(true);
   const isSaving = store.isSaving;
 
   // ── Baked view state ───────────────────────────────────────────────────
@@ -107,6 +106,10 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     // Initialize TransformSystem with the real canvas
     transformSystem.init(renderer.domElement);
 
+    // Origin axes scene (rendered separately to avoid bloom)
+    const originAxesScene = new THREE.Scene();
+    originAxesScene.add(editorScene.originAxes.group);
+
     // Post-processing
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(editorScene.getScene(), editorCamera.camera));
@@ -164,9 +167,10 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       editorCamera.update();
       selectionManager.tick();
       composer.render();
-      // Render gizmo on top without bloom (clear depth so gizmo is never occluded)
+      // Render axes + gizmo on top without bloom (clear depth so they are never occluded)
       renderer.autoClear = false;
       renderer.clearDepth();
+      renderer.render(originAxesScene, editorCamera.camera);
       renderer.render(transformSystem.gizmoScene, editorCamera.camera);
       renderer.autoClear = true;
     }
@@ -392,11 +396,6 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     transformSystem.syncFromStore();
   }, [store, transformSystem]);
 
-  const handleGridToggle = useCallback(() => {
-    const visible = editorScene.grid.toggle();
-    setGridVisible(visible);
-  }, [editorScene]);
-
   const handleCameraPreset = useCallback((preset: CameraPreset) => {
     editorCamera.setPreset(preset);
   }, [editorCamera]);
@@ -461,13 +460,6 @@ export function ViewportPanel(props: IDockviewPanelProps) {
             title="Toggle snapping"
           >
             SNAP
-          </button>
-          <button
-            className={`viewport-tool-btn ${gridVisible ? "viewport-tool-btn-active" : ""}`}
-            onClick={handleGridToggle}
-            title="Toggle grid"
-          >
-            GRID
           </button>
         </div>
       )}

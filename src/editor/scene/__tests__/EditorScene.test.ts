@@ -59,13 +59,12 @@ describe("EditorScene", () => {
     expect(es.getScene().fog).toBeDefined();
   });
 
-  it("grid is added to the scene", () => {
+  it("originAxes is defined", () => {
     const es = new EditorScene();
-    expect(es.grid).toBeDefined();
-    expect(es.getScene().children).toContain(es.grid.helper);
+    expect(es.originAxes).toBeDefined();
   });
 
-  it("dispose() cleans up ground and grid resources without throwing", () => {
+  it("dispose() cleans up ground and origin axes resources without throwing", () => {
     const es = new EditorScene();
     expect(() => es.dispose()).not.toThrow();
   });

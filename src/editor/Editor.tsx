@@ -48,7 +48,6 @@ export function Editor() {
       store,
       camera,
       transformSystem: transformSys,
-      grid: scene.grid,
     });
     hotkeyMgr.attach();
 

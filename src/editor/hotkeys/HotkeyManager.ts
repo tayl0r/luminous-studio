@@ -2,7 +2,6 @@ import * as THREE from "three";
 import type { EditorStore, ToolMode } from "../store/EditorStore";
 import type { EditorCamera } from "../scene/EditorCamera";
 import type { TransformSystem } from "../systems/TransformSystem";
-import type { Grid } from "../scene/Grid";
 import { DeleteNodeCommand, DuplicateNodeCommand } from "../commands/HierarchyCommand";
 
 // ─── HotkeyManager — centralized keyboard shortcut handling ─────────────────
@@ -11,7 +10,6 @@ export interface HotkeyManagerDeps {
   store: EditorStore;
   camera: EditorCamera;
   transformSystem: TransformSystem;
-  grid: Grid;
 }
 
 /**
@@ -31,7 +29,6 @@ export class HotkeyManager {
   private readonly store: EditorStore;
   private readonly camera: EditorCamera;
   private readonly transformSystem: TransformSystem;
-  private readonly grid: Grid;
 
   /** Bound handler for cleanup. */
   private readonly boundHandleKeyDown: (e: KeyboardEvent) => void;
@@ -40,7 +37,6 @@ export class HotkeyManager {
     this.store = deps.store;
     this.camera = deps.camera;
     this.transformSystem = deps.transformSystem;
-    this.grid = deps.grid;
 
     this.boundHandleKeyDown = this.handleKeyDown.bind(this);
   }

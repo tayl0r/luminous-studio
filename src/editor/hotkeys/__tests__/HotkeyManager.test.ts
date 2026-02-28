@@ -27,7 +27,6 @@ function createHotkeyManager() {
     store,
     camera,
     transformSystem: transformSys,
-    grid: scene.grid,
   });
   return { scene, camera, store, snapMgr, transformSys, hotkeyMgr };
 }

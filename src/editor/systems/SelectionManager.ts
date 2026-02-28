@@ -6,7 +6,7 @@ import type { EditorStore } from "../store/EditorStore";
 // ─── SelectionManager — raycasting & visual selection feedback ──────────────
 
 /** Names/userData keys used to identify non-selectable objects. */
-const IGNORED_NAMES = new Set(["Ground", "GridHelper"]);
+const IGNORED_NAMES = new Set(["Ground"]);
 
 export class SelectionManager {
   private readonly editorScene: EditorScene;
@@ -47,7 +47,7 @@ export class SelectionManager {
 
     this.raycaster.setFromCamera(this.pointer, this.editorCamera.camera);
 
-    // Collect all meshes from tracked objects (skip ground, grid, gizmo helpers)
+    // Collect all meshes from tracked objects (skip ground, gizmo helpers)
     const meshes: THREE.Mesh[] = [];
     for (const obj of this.editorScene.getObjects()) {
       obj.traverse((child) => {
@@ -102,14 +102,13 @@ export class SelectionManager {
   }
 
   /**
-   * Determine if an object is selectable (not ground, grid, or gizmo helper).
+   * Determine if an object is selectable (not ground or gizmo helper).
    */
   private isSelectable(obj: THREE.Object3D): boolean {
     // Walk up to check for ignored names or TransformControls markers
     let current: THREE.Object3D | null = obj;
     while (current) {
       if (IGNORED_NAMES.has(current.name)) return false;
-      if (current.type === "GridHelper") return false;
       // TransformControls helper objects have isTransformControls = true
       if ((current as any).isTransformControls) return false;
       if (current.userData.isTransformHelper) return false;
