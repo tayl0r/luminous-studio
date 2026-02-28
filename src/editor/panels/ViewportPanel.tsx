@@ -143,7 +143,6 @@ export function ViewportPanel(props: IDockviewPanelProps) {
         if (Math.sqrt(dx * dx + dy * dy) > 5) return; // was a drag, not a click
       }
       selectionManager.handleClick(event, renderer.domElement);
-      transformSystem.attachToSelection();
     };
     renderer.domElement.addEventListener("click", onCanvasClick);
 

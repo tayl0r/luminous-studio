@@ -51,6 +51,11 @@ export function Editor() {
     });
     hotkeyMgr.attach();
 
+    // Whenever selection changes (from any source), update the gizmo
+    const unsubSelection = store.onSelectionChange(() => {
+      transformSys.attachToSelection();
+    });
+
     setCtx({
       editorScene: scene,
       editorCamera: camera,
@@ -61,6 +66,7 @@ export function Editor() {
     });
 
     return () => {
+      unsubSelection();
       hotkeyMgr.dispose();
       transformSys.dispose();
       selectionMgr.dispose();

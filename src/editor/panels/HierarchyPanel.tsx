@@ -42,6 +42,9 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
   // Lifted expanded state — shared across all TreeNodes so keyboard nav can flatten visible nodes
   const [expandedMap, setExpandedMap] = useState<Map<string, boolean>>(() => new Map());
 
+  // Anchor for shift-click range selection
+  const [anchorId, setAnchorId] = useState<string | null>(null);
+
   const toggleExpanded = useCallback((nodeId: string) => {
     setExpandedMap((prev) => {
       const next = new Map(prev);
@@ -50,6 +53,36 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
       return next;
     });
   }, []);
+
+  // ── Auto-expand ancestors of selected nodes (e.g. viewport click on collapsed child)
+  // Note: selectionVersion works as a useEffect dependency because every selection
+  // mutation calls notify() (triggering re-render) before fireSelectionChange().
+  const selectionVersion = store.selectionVersion;
+
+  useEffect(() => {
+    if (store.selectedIds.size === 0) return;
+    setExpandedMap((prev) => {
+      let changed = false;
+      const next = new Map(prev);
+      for (const id of store.selectedIds) {
+        let parent = store.findParent(id);
+        while (parent) {
+          if (!(next.get(parent.id) ?? true)) {
+            next.set(parent.id, true);
+            changed = true;
+          }
+          parent = store.findParent(parent.id);
+        }
+      }
+      return changed ? next : prev;
+    });
+    // Scroll first selected into view after expand
+    const firstId = [...store.selectedIds][0];
+    requestAnimationFrame(() => {
+      const row = panelRef.current?.querySelector(`[data-node-id="${firstId}"]`);
+      if (row) row.scrollIntoView({ block: "nearest" });
+    });
+  }, [selectionVersion, store]);
 
   // ── Arrow-key navigation ──────────────────────────────────────────
   const handleKeyDown = useCallback(
@@ -73,7 +106,13 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
       }
 
       const nextId = visible[nextIdx];
-      store.selectNode(nextId);
+
+      if (e.shiftKey && anchorId && visible.indexOf(anchorId) !== -1) {
+        store.selectRange(visible, anchorId, nextId);
+      } else {
+        store.selectNode(nextId);
+        setAnchorId(nextId);
+      }
 
       // Scroll the selected row into view
       requestAnimationFrame(() => {
@@ -81,7 +120,7 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
         if (row) row.scrollIntoView({ block: "nearest" });
       });
     },
-    [store, expandedMap, renamingId],
+    [store, expandedMap, renamingId, anchorId],
   );
 
   const handleContextMenu = useCallback(
@@ -190,6 +229,8 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
         setRenamingId={setRenamingId}
         expandedMap={expandedMap}
         toggleExpanded={toggleExpanded}
+        anchorId={anchorId}
+        setAnchorId={setAnchorId}
       />
 
       {ctxMenu && (
@@ -215,9 +256,11 @@ interface TreeNodeProps {
   setRenamingId: (id: string | null) => void;
   expandedMap: Map<string, boolean>;
   toggleExpanded: (nodeId: string) => void;
+  anchorId: string | null;
+  setAnchorId: (id: string | null) => void;
 }
 
-function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId, expandedMap, toggleExpanded }: TreeNodeProps) {
+function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId, expandedMap, toggleExpanded, anchorId, setAnchorId }: TreeNodeProps) {
   const expanded = expandedMap.get(node.id) ?? true; // default expanded
   const isSelected = store.selectedIds.has(node.id);
   const isRenaming = renamingId === node.id;
@@ -255,13 +298,28 @@ function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId
     [node.id, store],
   );
 
-  // ── Click to select ──────────────────────────────────────────────────
+  // ── Click to select (with Cmd+click and Shift+click support) ────────
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      store.selectNode(node.id);
+      if (e.metaKey || e.ctrlKey) {
+        store.toggleSelect(node.id);
+        setAnchorId(node.id);
+      } else if (e.shiftKey && anchorId) {
+        const visible = flattenVisible(store.prefabTree, expandedMap);
+        if (visible.indexOf(anchorId) === -1) {
+          // Anchor was deleted or collapsed — fall back to single select
+          store.selectNode(node.id);
+          setAnchorId(node.id);
+        } else {
+          store.selectRange(visible, anchorId, node.id);
+        }
+      } else {
+        store.selectNode(node.id);
+        setAnchorId(node.id);
+      }
     },
-    [node.id, store],
+    [node.id, store, anchorId, setAnchorId, expandedMap],
   );
 
   // ── Double-click to rename ────────────────────────────────────────
@@ -339,6 +397,8 @@ function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId
             setRenamingId={setRenamingId}
             expandedMap={expandedMap}
             toggleExpanded={toggleExpanded}
+            anchorId={anchorId}
+            setAnchorId={setAnchorId}
           />
         ))}
     </div>

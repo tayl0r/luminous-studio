@@ -53,6 +53,13 @@ export class EditorStore {
   /** Monotonic version counter for snapshot identity. */
   private version = 0;
 
+  /** Selection-change callbacks (fired whenever selectedIds mutates). */
+  private selectionCallbacks: Set<() => void> = new Set();
+
+  /** Monotonic counter incremented on every selection change. */
+  private _selectionVersion = 0;
+  get selectionVersion(): number { return this._selectionVersion; }
+
   constructor(editorScene: EditorScene) {
     this.editorScene = editorScene;
 
@@ -89,6 +96,17 @@ export class EditorStore {
     for (const listener of this.listeners) {
       listener();
     }
+  }
+
+  /** Register a callback fired whenever selectedIds changes. Returns an unsubscribe function. */
+  onSelectionChange = (cb: () => void): (() => void) => {
+    this.selectionCallbacks.add(cb);
+    return () => { this.selectionCallbacks.delete(cb); };
+  };
+
+  private fireSelectionChange(): void {
+    this._selectionVersion++;
+    for (const cb of this.selectionCallbacks) cb();
   }
 
   /** Public wrapper for notify — used by TransformSystem to trigger UI updates during gizmo drag. */
@@ -163,10 +181,13 @@ export class EditorStore {
     }
 
     // Clean up all descendant entries from sceneObjects and selectedIds
+    const sizeBefore = this.selectedIds.size;
     this.cleanupDescendants(removed);
+    const selectionChanged = this.selectedIds.size !== sizeBefore;
 
     this.isDirty = true;
     this.notify();
+    if (selectionChanged) this.fireSelectionChange();
     return true;
   }
 
@@ -285,6 +306,7 @@ export class EditorStore {
     this.selectedIds.clear();
     this.selectedIds.add(id);
     this.notify();
+    this.fireSelectionChange();
   }
 
   /** Toggle selection of a node (for multi-select via Ctrl/Cmd-click). */
@@ -295,6 +317,7 @@ export class EditorStore {
       this.selectedIds.add(id);
     }
     this.notify();
+    this.fireSelectionChange();
   }
 
   /** Deselect all nodes. */
@@ -302,6 +325,28 @@ export class EditorStore {
     if (this.selectedIds.size === 0) return;
     this.selectedIds.clear();
     this.notify();
+    this.fireSelectionChange();
+  }
+
+  /** Select a contiguous range from anchorId to endId within orderedIds. */
+  selectRange(orderedIds: string[], anchorId: string, endId: string): void {
+    const anchorIdx = orderedIds.indexOf(anchorId);
+    const endIdx = orderedIds.indexOf(endId);
+    if (anchorIdx === -1 || endIdx === -1) return;
+    const start = Math.min(anchorIdx, endIdx);
+    const end = Math.max(anchorIdx, endIdx);
+    this.selectedIds.clear();
+    for (let i = start; i <= end; i++) this.selectedIds.add(orderedIds[i]);
+    this.notify();
+    this.fireSelectionChange();
+  }
+
+  /** Replace the entire selection with a set of IDs. */
+  selectSet(ids: string[]): void {
+    this.selectedIds.clear();
+    for (const id of ids) this.selectedIds.add(id);
+    this.notify();
+    this.fireSelectionChange();
   }
 
   // ── Tool / snap / space state ─────────────────────────────────────────
@@ -513,10 +558,13 @@ export class EditorStore {
     }
 
     // Clean up all descendant entries from sceneObjects and selectedIds
+    const sizeBefore = this.selectedIds.size;
     this.cleanupDescendants(removed);
+    const selectionChanged = this.selectedIds.size !== sizeBefore;
 
     this.isDirty = true;
     this.notify();
+    if (selectionChanged) this.fireSelectionChange();
     return true;
   }
 
@@ -563,6 +611,7 @@ export class EditorStore {
     this.editorScene.addObject(root);
 
     this.notify();
+    this.fireSelectionChange();
   }
 
   /**
@@ -593,6 +642,7 @@ export class EditorStore {
     this.editorScene.addObject(root);
 
     this.notify();
+    this.fireSelectionChange();
   }
 
   /** Create a new empty prefab with the given name. Clears scene and creates root Transform. */

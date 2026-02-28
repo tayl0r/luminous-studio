@@ -146,6 +146,9 @@ export class TransformSystem {
 
     // Apply current store state
     this.syncFromStore();
+
+    // Attach to any pre-existing selection (e.g. URL-restored)
+    this.attachToSelection();
   }
 
   /** Sync TransformControls mode/space from the EditorStore. */

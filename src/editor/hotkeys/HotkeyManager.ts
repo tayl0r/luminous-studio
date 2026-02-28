@@ -171,7 +171,6 @@ export class HotkeyManager {
     }
 
     this.store.deselectAll();
-    this.transformSystem.attachToSelection();
   }
 
   /** Duplicate all selected objects via undoable commands. */
@@ -194,11 +193,7 @@ export class HotkeyManager {
 
     // Select the duplicated nodes
     if (newIds.length > 0) {
-      this.store.deselectAll();
-      for (const id of newIds) {
-        this.store.toggleSelect(id);
-      }
-      this.transformSystem.attachToSelection();
+      this.store.selectSet(newIds);
     }
   }
 }

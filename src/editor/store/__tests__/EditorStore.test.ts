@@ -361,6 +361,155 @@ describe("EditorStore", () => {
       store.deselectAll();
       expect(listener).not.toHaveBeenCalled();
     });
+
+    it("selectRange selects a contiguous range of IDs", () => {
+      const store = createStore();
+      const a = store.addNode(store.prefabTree.id, "cube")!;
+      const b = store.addNode(store.prefabTree.id, "sphere")!;
+      const c = store.addNode(store.prefabTree.id, "plane")!;
+      const ordered = [a.id, b.id, c.id];
+      store.selectRange(ordered, a.id, c.id);
+      expect(store.selectedIds.size).toBe(3);
+      expect(store.selectedIds.has(a.id)).toBe(true);
+      expect(store.selectedIds.has(b.id)).toBe(true);
+      expect(store.selectedIds.has(c.id)).toBe(true);
+    });
+
+    it("selectRange works with reversed anchor/end", () => {
+      const store = createStore();
+      const a = store.addNode(store.prefabTree.id, "cube")!;
+      const b = store.addNode(store.prefabTree.id, "sphere")!;
+      const c = store.addNode(store.prefabTree.id, "plane")!;
+      const ordered = [a.id, b.id, c.id];
+      store.selectRange(ordered, c.id, a.id);
+      expect(store.selectedIds.size).toBe(3);
+    });
+
+    it("selectRange is a no-op for invalid IDs", () => {
+      const store = createStore();
+      const a = store.addNode(store.prefabTree.id, "cube")!;
+      store.selectNode(a.id);
+      const listener = vi.fn();
+      store.subscribe(listener);
+      store.selectRange(["x", "y"], "x", "missing");
+      // Selection unchanged
+      expect(store.selectedIds.size).toBe(1);
+      expect(store.selectedIds.has(a.id)).toBe(true);
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it("selectSet replaces the entire selection", () => {
+      const store = createStore();
+      const a = store.addNode(store.prefabTree.id, "cube")!;
+      const b = store.addNode(store.prefabTree.id, "sphere")!;
+      const c = store.addNode(store.prefabTree.id, "plane")!;
+      store.selectNode(a.id);
+      store.selectSet([b.id, c.id]);
+      expect(store.selectedIds.size).toBe(2);
+      expect(store.selectedIds.has(a.id)).toBe(false);
+      expect(store.selectedIds.has(b.id)).toBe(true);
+      expect(store.selectedIds.has(c.id)).toBe(true);
+    });
+
+    it("selectSet with empty array clears selection", () => {
+      const store = createStore();
+      const a = store.addNode(store.prefabTree.id, "cube")!;
+      store.selectNode(a.id);
+      store.selectSet([]);
+      expect(store.selectedIds.size).toBe(0);
+    });
+  });
+
+  // ── onSelectionChange callback ─────────────────────────────────────────
+
+  describe("onSelectionChange", () => {
+    it("fires callback on selectNode", () => {
+      const store = createStore();
+      const cb = vi.fn();
+      store.onSelectionChange(cb);
+      const node = store.addNode(store.prefabTree.id, "cube")!;
+      store.selectNode(node.id);
+      expect(cb).toHaveBeenCalledTimes(1);
+    });
+
+    it("fires callback on toggleSelect", () => {
+      const store = createStore();
+      const cb = vi.fn();
+      store.onSelectionChange(cb);
+      const node = store.addNode(store.prefabTree.id, "cube")!;
+      store.toggleSelect(node.id);
+      expect(cb).toHaveBeenCalledTimes(1);
+    });
+
+    it("fires callback on deselectAll", () => {
+      const store = createStore();
+      const node = store.addNode(store.prefabTree.id, "cube")!;
+      store.selectNode(node.id);
+      const cb = vi.fn();
+      store.onSelectionChange(cb);
+      store.deselectAll();
+      expect(cb).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not fire on deselectAll when already empty", () => {
+      const store = createStore();
+      const cb = vi.fn();
+      store.onSelectionChange(cb);
+      store.deselectAll();
+      expect(cb).not.toHaveBeenCalled();
+    });
+
+    it("fires on removeNode when selection changes", () => {
+      const store = createStore();
+      const node = store.addNode(store.prefabTree.id, "cube")!;
+      store.selectNode(node.id);
+      const cb = vi.fn();
+      store.onSelectionChange(cb);
+      store.removeNode(node.id);
+      expect(cb).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not fire on removeNode when removed node was not selected", () => {
+      const store = createStore();
+      const a = store.addNode(store.prefabTree.id, "cube")!;
+      const b = store.addNode(store.prefabTree.id, "sphere")!;
+      store.selectNode(a.id);
+      const cb = vi.fn();
+      store.onSelectionChange(cb);
+      store.removeNode(b.id);
+      expect(cb).not.toHaveBeenCalled();
+    });
+
+    it("fires on clearScene", () => {
+      const store = createStore();
+      const cb = vi.fn();
+      store.onSelectionChange(cb);
+      store.clearScene();
+      expect(cb).toHaveBeenCalledTimes(1);
+    });
+
+    it("unsubscribe stops firing", () => {
+      const store = createStore();
+      const cb = vi.fn();
+      const unsub = store.onSelectionChange(cb);
+      const node = store.addNode(store.prefabTree.id, "cube")!;
+      store.selectNode(node.id);
+      expect(cb).toHaveBeenCalledTimes(1);
+
+      unsub();
+      store.deselectAll();
+      expect(cb).toHaveBeenCalledTimes(1); // not called again
+    });
+
+    it("increments selectionVersion on each selection change", () => {
+      const store = createStore();
+      const v0 = store.selectionVersion;
+      const node = store.addNode(store.prefabTree.id, "cube")!;
+      store.selectNode(node.id);
+      expect(store.selectionVersion).toBe(v0 + 1);
+      store.deselectAll();
+      expect(store.selectionVersion).toBe(v0 + 2);
+    });
   });
 
   // ── Subscription ────────────────────────────────────────────────────────
