@@ -23,11 +23,25 @@ export function readUrlState(): UrlState {
   const cam = params.get("cam");
   if (cam) {
     const parts = cam.split(",").map(Number);
-    if (parts.length === 6 && parts.every((n) => !Number.isNaN(n))) {
-      state.camera = {
-        pos: [parts[0], parts[1], parts[2]],
-        target: [parts[3], parts[4], parts[5]],
-      };
+    if (parts.length >= 6 && parts.every((n) => !Number.isNaN(n))) {
+      const pos: [number, number, number] = [parts[0], parts[1], parts[2]];
+      const target: [number, number, number] = [parts[3], parts[4], parts[5]];
+
+      // 7th value = explicit zoom (orbit distance). Override position distance if present.
+      if (parts.length >= 7 && parts[6] > 0) {
+        const dx = pos[0] - target[0];
+        const dy = pos[1] - target[1];
+        const dz = pos[2] - target[2];
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist > 0) {
+          const scale = parts[6] / dist;
+          pos[0] = target[0] + dx * scale;
+          pos[1] = target[1] + dy * scale;
+          pos[2] = target[2] + dz * scale;
+        }
+      }
+
+      state.camera = { pos, target };
     }
   }
 
@@ -51,7 +65,8 @@ function syncUrlState(store: EditorStore, camera: EditorCamera): void {
 
   const p = camera.camera.position;
   const t = camera.controls.target;
-  params.set("cam", [r1(p.x), r1(p.y), r1(p.z), r1(t.x), r1(t.y), r1(t.z)].join(","));
+  const zoom = r1(p.distanceTo(t));
+  params.set("cam", [r1(p.x), r1(p.y), r1(p.z), r1(t.x), r1(t.y), r1(t.z), zoom].join(","));
 
   const search = params.toString();
   const newUrl = search ? `${window.location.pathname}?${search}` : window.location.pathname;
