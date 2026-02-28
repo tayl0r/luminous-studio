@@ -5,9 +5,6 @@ import type { EditorStore } from "../store/EditorStore";
 
 // ─── SelectionManager — raycasting & visual selection feedback ──────────────
 
-/** Names/userData keys used to identify non-selectable objects. */
-const IGNORED_NAMES = new Set(["Ground"]);
-
 export class SelectionManager {
   private readonly editorScene: EditorScene;
   private readonly editorCamera: EditorCamera;
@@ -18,6 +15,9 @@ export class SelectionManager {
 
   /** Active BoxHelper outlines keyed by prefab ID. */
   private readonly outlines = new Map<string, THREE.BoxHelper>();
+
+  /** Overlay scene for selection outlines (rendered after bloom). */
+  readonly overlayScene = new THREE.Scene();
 
   /** Outline color for selected objects. */
   private static readonly OUTLINE_COLOR = new THREE.Color(0x00ffff);
@@ -47,7 +47,7 @@ export class SelectionManager {
 
     this.raycaster.setFromCamera(this.pointer, this.editorCamera.camera);
 
-    // Collect all meshes from tracked objects (skip ground, gizmo helpers)
+    // Collect all meshes from tracked objects (skip gizmo helpers)
     const meshes: THREE.Mesh[] = [];
     for (const obj of this.editorScene.getObjects()) {
       obj.traverse((child) => {
@@ -102,13 +102,12 @@ export class SelectionManager {
   }
 
   /**
-   * Determine if an object is selectable (not ground or gizmo helper).
+   * Determine if an object is selectable (not a gizmo helper).
    */
   private isSelectable(obj: THREE.Object3D): boolean {
-    // Walk up to check for ignored names or TransformControls markers
+    // Walk up to check for TransformControls markers
     let current: THREE.Object3D | null = obj;
     while (current) {
-      if (IGNORED_NAMES.has(current.name)) return false;
       // TransformControls helper objects have isTransformControls = true
       if ((current as any).isTransformControls) return false;
       if (current.userData.isTransformHelper) return false;
@@ -126,7 +125,7 @@ export class SelectionManager {
     // Remove outlines for deselected objects
     for (const [id, outline] of this.outlines) {
       if (!selectedIds.has(id)) {
-        this.editorScene.getScene().remove(outline);
+        this.overlayScene.remove(outline);
         outline.dispose();
         this.outlines.delete(id);
       }
@@ -139,7 +138,7 @@ export class SelectionManager {
         if (obj) {
           const outline = new THREE.BoxHelper(obj, SelectionManager.OUTLINE_COLOR);
           outline.userData.isSelectionHelper = true;
-          this.editorScene.getScene().add(outline);
+          this.overlayScene.add(outline);
           this.outlines.set(id, outline);
         }
       }
@@ -151,16 +150,14 @@ export class SelectionManager {
     }
   }
 
-  /** Call per-frame to keep outlines synced with object transforms. */
+  /** Call per-frame to keep outlines synced with store selection and object transforms. */
   tick(): void {
-    for (const [_id, outline] of this.outlines) {
-      outline.update();
-    }
+    this.updateOutlines();
   }
 
   dispose(): void {
     for (const [_id, outline] of this.outlines) {
-      this.editorScene.getScene().remove(outline);
+      this.overlayScene.remove(outline);
       outline.dispose();
     }
     this.outlines.clear();

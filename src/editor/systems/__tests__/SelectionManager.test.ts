@@ -24,9 +24,9 @@ describe("SelectionManager", () => {
       store.selectNode(node.id);
       selMgr.updateOutlines();
 
-      // Look for BoxHelper in the scene
+      // Look for BoxHelper in the overlay scene
       let found = false;
-      scene.getScene().traverse((child) => {
+      selMgr.overlayScene.traverse((child) => {
         if (child instanceof THREE.BoxHelper) {
           found = true;
         }
@@ -35,7 +35,7 @@ describe("SelectionManager", () => {
     });
 
     it("removes BoxHelper when node is deselected", () => {
-      const { scene, store, selMgr } = createSystem();
+      const { store, selMgr } = createSystem();
       const node = store.addNode(store.prefabTree.id, "cube")!;
       store.selectNode(node.id);
       selMgr.updateOutlines();
@@ -44,7 +44,7 @@ describe("SelectionManager", () => {
       selMgr.updateOutlines();
 
       let found = false;
-      scene.getScene().traverse((child) => {
+      selMgr.overlayScene.traverse((child) => {
         if (child instanceof THREE.BoxHelper) {
           found = true;
         }
@@ -53,7 +53,7 @@ describe("SelectionManager", () => {
     });
 
     it("handles multi-select outlines", () => {
-      const { scene, store, selMgr } = createSystem();
+      const { store, selMgr } = createSystem();
       const a = store.addNode(store.prefabTree.id, "cube")!;
       const b = store.addNode(store.prefabTree.id, "sphere")!;
       store.selectNode(a.id);
@@ -61,7 +61,7 @@ describe("SelectionManager", () => {
       selMgr.updateOutlines();
 
       let count = 0;
-      scene.getScene().traverse((child) => {
+      selMgr.overlayScene.traverse((child) => {
         if (child instanceof THREE.BoxHelper) count++;
       });
       expect(count).toBe(2);
@@ -71,8 +71,8 @@ describe("SelectionManager", () => {
   // ── dispose ──────────────────────────────────────────────────────────────
 
   describe("dispose", () => {
-    it("removes all outlines from scene", () => {
-      const { scene, store, selMgr } = createSystem();
+    it("removes all outlines from overlay scene", () => {
+      const { store, selMgr } = createSystem();
       const node = store.addNode(store.prefabTree.id, "cube")!;
       store.selectNode(node.id);
       selMgr.updateOutlines();
@@ -80,7 +80,7 @@ describe("SelectionManager", () => {
       selMgr.dispose();
 
       let found = false;
-      scene.getScene().traverse((child) => {
+      selMgr.overlayScene.traverse((child) => {
         if (child instanceof THREE.BoxHelper) {
           found = true;
         }

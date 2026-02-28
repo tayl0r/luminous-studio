@@ -64,7 +64,7 @@ describe("EditorScene", () => {
     expect(es.originAxes).toBeDefined();
   });
 
-  it("dispose() cleans up ground and origin axes resources without throwing", () => {
+  it("dispose() cleans up origin axes resources without throwing", () => {
     const es = new EditorScene();
     expect(() => es.dispose()).not.toThrow();
   });

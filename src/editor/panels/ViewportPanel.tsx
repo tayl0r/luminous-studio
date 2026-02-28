@@ -167,9 +167,10 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       editorCamera.update();
       selectionManager.tick();
       composer.render();
-      // Render axes + gizmo on top without bloom (clear depth so they are never occluded)
+      // Render overlays on top without bloom (clear depth so they are never occluded)
       renderer.autoClear = false;
       renderer.clearDepth();
+      renderer.render(selectionManager.overlayScene, editorCamera.camera);
       renderer.render(originAxesScene, editorCamera.camera);
       renderer.render(transformSystem.gizmoScene, editorCamera.camera);
       renderer.autoClear = true;
