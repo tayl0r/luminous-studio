@@ -360,7 +360,7 @@ function AppearanceSection({
           }, 500);
         }}
         min={0}
-        max={1}
+        max={5}
         step={0.01}
         mixed={luminanceMixed}
       />

@@ -13,7 +13,7 @@ export interface PrefabNode {
   };
   geometryParams?: Record<string, number>; // e.g. { segments: 16 }
   color?: string; // Hex string, e.g. "#ff00ff"
-  luminance?: number; // 0–1, controls emissive intensity
+  luminance?: number; // 0–5, controls emissive intensity
   opacity?: number; // 0–1
   children: PrefabNode[];
 }
