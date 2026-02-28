@@ -9,6 +9,8 @@ export interface NumberInputProps {
   min?: number;
   max?: number;
   step?: number;
+  /** When set, overrides both sensitivity and rounding increment during drag scrubbing */
+  snapStep?: number;
   /** CSS color for the label */
   labelColor?: string;
   /** Fixed width in px for the label (overrides default 12px) */
@@ -24,6 +26,7 @@ export function NumberInput({
   min,
   max,
   step = 0.1,
+  snapStep,
   labelColor,
   labelWidth,
   mixed = false,
@@ -61,13 +64,14 @@ export function NumberInput({
       if (!drag) return;
 
       const dx = e.clientX - drag.startX;
-      const sensitivity = step;
+      const effectiveStep = snapStep ?? step;
+      const sensitivity = effectiveStep;
       const newValue = clamp(
-        Math.round((drag.startValue + dx * sensitivity) / step) * step,
+        Math.round((drag.startValue + dx * sensitivity) / effectiveStep) * effectiveStep,
       );
       onChange(newValue);
     },
-    [onChange, step, clamp],
+    [onChange, step, snapStep, clamp],
   );
 
   const handleLabelPointerUp = useCallback(
@@ -117,7 +121,7 @@ export function NumberInput({
         placeholder={mixed ? "\u2014" : undefined}
         min={min}
         max={max}
-        step={step}
+        step={snapStep ?? step}
         onInput={handleInput}
         disabled={mixed}
       />

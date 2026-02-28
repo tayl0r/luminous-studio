@@ -511,26 +511,16 @@ export function ViewportPanel(props: IDockviewPanelProps) {
         </div>
       )}
 
-      {/* ── Camera preset buttons ────────────────────────────────────── */}
+      {/* ── Camera preset buttons (grid layout) ─────────────────────── */}
       {activeTab === "scene" && (
         <div className="viewport-camera-presets">
-          {([
-            ["left", "L"],
-            ["right", "R"],
-            ["top", "T"],
-            ["down", "D"],
-            ["front", "F"],
-            ["back", "B"],
-          ] as [CameraPreset, string][]).map(([preset, label]) => (
-            <button
-              key={preset}
-              className="viewport-tool-btn"
-              onClick={() => handleCameraPreset(preset)}
-              title={`${preset.charAt(0).toUpperCase() + preset.slice(1)} view`}
-            >
-              {label}
-            </button>
-          ))}
+          <button className="viewport-tool-btn" onClick={() => handleCameraPreset("front")} title="Front view">F</button>
+          <button className="viewport-tool-btn" onClick={() => handleCameraPreset("top")} title="Top view">T</button>
+          <button className="viewport-tool-btn" onClick={() => handleCameraPreset("back")} title="Back view">B</button>
+          <button className="viewport-tool-btn" onClick={() => handleCameraPreset("left")} title="Left view">L</button>
+          <button className="viewport-tool-btn" onClick={() => handleCameraPreset("perspective")} title="Perspective view">P</button>
+          <button className="viewport-tool-btn" onClick={() => handleCameraPreset("right")} title="Right view">R</button>
+          <button className="viewport-tool-btn viewport-camera-preset-bottom" onClick={() => handleCameraPreset("down")} title="Down view">D</button>
         </div>
       )}
 
@@ -543,6 +533,13 @@ export function ViewportPanel(props: IDockviewPanelProps) {
           <span className="viewport-status-item">
             Snap: {store.snapEnabled ? "ON" : "OFF"}
           </span>
+          <button
+            className="viewport-status-item viewport-status-btn"
+            onClick={() => transformSystem.toggleSpace()}
+            title="Toggle transform space (Spacebar)"
+          >
+            {store.transformSpace === "world" ? "World" : "Local"}
+          </button>
           <span className="viewport-status-item">
             Sel: {store.selectedIds.size}
           </span>

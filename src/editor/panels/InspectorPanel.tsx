@@ -10,6 +10,7 @@ import { TransformCommand, snapshotTransform } from "../commands/TransformComman
 import type { TransformSnapshot } from "../commands/TransformCommand";
 import { PropertyCommand } from "../commands/PropertyCommand";
 import type { PropertyEntry, PropertyType } from "../commands/PropertyCommand";
+import { SNAP_POSITION, SNAP_ROTATION_DEG, SNAP_SCALE } from "../systems/SnapManager";
 
 // ─── InspectorPanel — displays and edits selected node properties ────────────
 
@@ -223,6 +224,7 @@ function TransformSection({
         value={first.transform.position as [number, number, number]}
         onChange={handlePositionChange}
         step={0.1}
+        snapStep={store.snapEnabled ? SNAP_POSITION : undefined}
         mixed={posMixed}
       />
       <Vector3Input
@@ -230,6 +232,7 @@ function TransformSection({
         value={first.transform.rotation as [number, number, number]}
         onChange={handleRotationChange}
         step={1}
+        snapStep={store.snapEnabled ? SNAP_ROTATION_DEG : undefined}
         mixed={rotMixed}
       />
       <Vector3Input
@@ -237,6 +240,7 @@ function TransformSection({
         value={first.transform.scale as [number, number, number]}
         onChange={handleScaleChange}
         step={0.1}
+        snapStep={store.snapEnabled ? SNAP_SCALE : undefined}
         mixed={scaleMixed}
       />
     </CollapsibleSection>

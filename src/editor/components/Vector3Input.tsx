@@ -8,6 +8,8 @@ export interface Vector3InputProps {
   value: [number, number, number];
   onChange: (value: [number, number, number]) => void;
   step?: number;
+  /** When set, overrides both sensitivity and rounding increment during drag scrubbing */
+  snapStep?: number;
   /** When true, each component shows "—" (multi-select with mixed values). */
   mixed?: [boolean, boolean, boolean];
 }
@@ -20,6 +22,7 @@ export function Vector3Input({
   value,
   onChange,
   step = 0.1,
+  snapStep,
   mixed,
 }: Vector3InputProps) {
   const handleChange = useCallback(
@@ -43,6 +46,7 @@ export function Vector3Input({
             value={value[axis]}
             onChange={(v) => handleChange(axis, v)}
             step={step}
+            snapStep={snapStep}
             mixed={mixed?.[axis]}
           />
         ))}

@@ -10,15 +10,16 @@ const MIN_DISTANCE = 3;
 const MAX_DISTANCE = 120;
 const MAX_POLAR_ANGLE = Math.PI / 2 - 0.05; // prevent flipping under ground
 
-export type CameraPreset = "front" | "back" | "left" | "right" | "top" | "down";
+export type CameraPreset = "front" | "back" | "left" | "right" | "top" | "down" | "perspective";
 
 const PRESET_OFFSETS: Record<CameraPreset, (d: number) => THREE.Vector3> = {
-  front: (d) => new THREE.Vector3(0, 0, d),
-  back:  (d) => new THREE.Vector3(0, 0, -d),
-  left:  (d) => new THREE.Vector3(-d, 0, 0),
-  right: (d) => new THREE.Vector3(d, 0, 0),
-  top:   (d) => new THREE.Vector3(0, d, 0.001),
-  down:  (d) => new THREE.Vector3(0, -d, 0.001),
+  front:       (d) => new THREE.Vector3(0, 0, d),
+  back:        (d) => new THREE.Vector3(0, 0, -d),
+  left:        (d) => new THREE.Vector3(-d, 0, 0),
+  right:       (d) => new THREE.Vector3(d, 0, 0),
+  top:         (d) => new THREE.Vector3(0, d, 0.001),
+  down:        (d) => new THREE.Vector3(0, -d, 0.001),
+  perspective: (d) => new THREE.Vector3(0, d * 0.823, d * 0.569),
 };
 
 export class EditorCamera {

@@ -8,6 +8,18 @@ import { AddNodeCommand, DeleteNodeCommand, DuplicateNodeCommand, ReparentNodeCo
 
 // ─── HierarchyPanel — recursive tree view of the prefab hierarchy ───────────
 
+/** Walk the tree, returning an ordered list of visible node IDs (skipping children of collapsed nodes). */
+function flattenVisible(node: PrefabNode, expandedMap: Map<string, boolean>): string[] {
+  const result: string[] = [node.id];
+  const isExpanded = expandedMap.get(node.id) ?? true; // default expanded
+  if (isExpanded) {
+    for (const child of node.children) {
+      result.push(...flattenVisible(child, expandedMap));
+    }
+  }
+  return result;
+}
+
 export function HierarchyPanel(props: IDockviewPanelProps) {
   const store = useEditorStore();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -26,6 +38,51 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
 
   // Inline rename state
   const [renamingId, setRenamingId] = useState<string | null>(null);
+
+  // Lifted expanded state — shared across all TreeNodes so keyboard nav can flatten visible nodes
+  const [expandedMap, setExpandedMap] = useState<Map<string, boolean>>(() => new Map());
+
+  const toggleExpanded = useCallback((nodeId: string) => {
+    setExpandedMap((prev) => {
+      const next = new Map(prev);
+      const current = next.get(nodeId) ?? true; // default expanded
+      next.set(nodeId, !current);
+      return next;
+    });
+  }, []);
+
+  // ── Arrow-key navigation ──────────────────────────────────────────
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (renamingId) return; // don't navigate while renaming
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+
+      const visible = flattenVisible(store.prefabTree, expandedMap);
+      if (visible.length === 0) return;
+
+      // Find current selection in visible list
+      const currentId = store.selectedIds.size === 1 ? [...store.selectedIds][0] : null;
+      const currentIdx = currentId ? visible.indexOf(currentId) : -1;
+
+      let nextIdx: number;
+      if (e.key === "ArrowUp") {
+        nextIdx = currentIdx <= 0 ? 0 : currentIdx - 1;
+      } else {
+        nextIdx = currentIdx >= visible.length - 1 ? visible.length - 1 : currentIdx + 1;
+      }
+
+      const nextId = visible[nextIdx];
+      store.selectNode(nextId);
+
+      // Scroll the selected row into view
+      requestAnimationFrame(() => {
+        const row = panelRef.current?.querySelector(`[data-node-id="${nextId}"]`);
+        if (row) row.scrollIntoView({ block: "nearest" });
+      });
+    },
+    [store, expandedMap, renamingId],
+  );
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent, nodeId: string | null) => {
@@ -107,6 +164,8 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
     <div
       ref={panelRef}
       className="hierarchy-panel"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
       onContextMenu={(e) => handleContextMenu(e, null)}
     >
       <div className="hierarchy-quick-add">
@@ -129,6 +188,8 @@ export function HierarchyPanel(props: IDockviewPanelProps) {
         onContextMenu={handleContextMenu}
         renamingId={renamingId}
         setRenamingId={setRenamingId}
+        expandedMap={expandedMap}
+        toggleExpanded={toggleExpanded}
       />
 
       {ctxMenu && (
@@ -152,10 +213,12 @@ interface TreeNodeProps {
   onContextMenu: (e: React.MouseEvent, nodeId: string) => void;
   renamingId: string | null;
   setRenamingId: (id: string | null) => void;
+  expandedMap: Map<string, boolean>;
+  toggleExpanded: (nodeId: string) => void;
 }
 
-function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId }: TreeNodeProps) {
-  const [expanded, setExpanded] = useState(true);
+function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId, expandedMap, toggleExpanded }: TreeNodeProps) {
+  const expanded = expandedMap.get(node.id) ?? true; // default expanded
   const isSelected = store.selectedIds.has(node.id);
   const isRenaming = renamingId === node.id;
   const hasChildren = node.children.length > 0;
@@ -201,6 +264,16 @@ function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId
     [node.id, store],
   );
 
+  // ── Double-click to rename ────────────────────────────────────────
+  const handleDoubleClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (isRoot) return;
+      setRenamingId(node.id);
+    },
+    [node.id, isRoot, setRenamingId],
+  );
+
   // ── Inline rename ────────────────────────────────────────────────────
   const handleRenameSubmit = useCallback(
     (newName: string) => {
@@ -219,7 +292,9 @@ function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId
       <div
         className={`tree-node-row ${isSelected ? "tree-node-selected" : ""}`}
         style={{ paddingLeft: depth * 16 + 4 }}
+        data-node-id={node.id}
         onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
         onContextMenu={(e) => onContextMenu(e, node.id)}
         draggable={!isRoot && !isRenaming}
         onDragStart={handleDragStart}
@@ -231,7 +306,7 @@ function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId
           className={`tree-toggle ${hasChildren ? "" : "tree-toggle-hidden"}`}
           onClick={(e) => {
             e.stopPropagation();
-            setExpanded(!expanded);
+            toggleExpanded(node.id);
           }}
         >
           {expanded ? "\u25BE" : "\u25B8"}
@@ -262,6 +337,8 @@ function TreeNode({ node, store, depth, onContextMenu, renamingId, setRenamingId
             onContextMenu={onContextMenu}
             renamingId={renamingId}
             setRenamingId={setRenamingId}
+            expandedMap={expandedMap}
+            toggleExpanded={toggleExpanded}
           />
         ))}
     </div>

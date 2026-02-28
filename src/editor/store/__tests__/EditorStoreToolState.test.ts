@@ -50,22 +50,22 @@ describe("EditorStore — tool/snap/space state", () => {
   // ── snapEnabled ───────────────────────────────────────────────────────
 
   describe("snapEnabled", () => {
-    it("defaults to false", () => {
+    it("defaults to true", () => {
       const store = createStore();
-      expect(store.snapEnabled).toBe(false);
+      expect(store.snapEnabled).toBe(true);
     });
 
     it("setSnapEnabled changes the value", () => {
       const store = createStore();
-      store.setSnapEnabled(true);
-      expect(store.snapEnabled).toBe(true);
+      store.setSnapEnabled(false);
+      expect(store.snapEnabled).toBe(false);
     });
 
     it("setSnapEnabled notifies listeners", () => {
       const store = createStore();
       const listener = vi.fn();
       store.subscribe(listener);
-      store.setSnapEnabled(true);
+      store.setSnapEnabled(false);
       expect(listener).toHaveBeenCalledTimes(1);
     });
 
@@ -73,7 +73,7 @@ describe("EditorStore — tool/snap/space state", () => {
       const store = createStore();
       const listener = vi.fn();
       store.subscribe(listener);
-      store.setSnapEnabled(false); // same as default
+      store.setSnapEnabled(true); // same as default
       expect(listener).not.toHaveBeenCalled();
     });
   });

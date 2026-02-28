@@ -30,7 +30,7 @@ export class EditorStore {
   toolMode: ToolMode = "translate";
 
   /** Whether snapping is enabled for transform operations. */
-  snapEnabled: boolean = false;
+  snapEnabled: boolean = true;
 
   /** Transform space: world or local axes. */
   transformSpace: TransformSpace = "world";

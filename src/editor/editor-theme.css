@@ -46,7 +46,7 @@
   --dv-icon-hover-background-color: rgba(255, 0, 255, 0.15);
 
   /* Floating */
-  --dv-floating-box-shadow: 0 0 20px rgba(255, 0, 255, 0.3);
+  --dv-floating-box-shadow: none;
 
   /* Separator */
   --dv-separator-border: #2a2a44;
@@ -61,9 +61,9 @@
   --dv-tab-margin: 0;
 }
 
-/* Neon glow on active tab text */
+/* Active tab text */
 .dockview-theme-luminous .dv-tab.dv-active-tab {
-  text-shadow: 0 0 8px #ff00ff;
+  text-shadow: none;
 }
 
 /* Subtle bottom border on active tab */
@@ -91,7 +91,7 @@
 .panel-stub-label {
   color: #00eeff;
   font-size: 14px;
-  text-shadow: 0 0 8px #00eeff;
+  text-shadow: none;
   text-transform: uppercase;
   letter-spacing: 2px;
 }
@@ -133,7 +133,7 @@
 
 .viewport-tab-active {
   color: #ff00ff;
-  text-shadow: 0 0 8px #ff00ff;
+  text-shadow: none;
   border-bottom: 1px solid #ff00ff;
 }
 
@@ -174,7 +174,7 @@
 
 .viewport-bake-btn:hover:not(:disabled) {
   color: #00eeff;
-  text-shadow: 0 0 8px #00eeff;
+  text-shadow: none;
 }
 
 .viewport-bake-btn:disabled {
@@ -216,7 +216,7 @@
   color: #00eeff;
   background: #1a1a2e;
   border-color: #00eeff;
-  text-shadow: 0 0 6px rgba(0, 238, 255, 0.4);
+  text-shadow: none;
 }
 
 .viewport-toolbar-divider {
@@ -232,9 +232,14 @@
   position: absolute;
   bottom: 28px;
   right: 8px;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
   gap: 2px;
   z-index: 2;
+}
+
+.viewport-camera-preset-bottom {
+  grid-column: 2;
 }
 
 /* ─── Viewport status bar ──────────────────────────────────────────────── */
@@ -259,7 +264,22 @@
 
 .viewport-status-tool {
   color: #00eeff;
-  text-shadow: 0 0 4px rgba(0, 238, 255, 0.3);
+  text-shadow: none;
+}
+
+.viewport-status-btn {
+  background: none;
+  border: 1px solid #2a2a44;
+  font-family: monospace;
+  font-size: 10px;
+  padding: 0 6px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.viewport-status-btn:hover {
+  color: #00eeff;
+  border-color: #00eeff;
 }
 
 /* ─── Viewport empty state ─────────────────────────────────────────────── */
@@ -270,12 +290,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #444466;
+  color: #666688;
   font-family: monospace;
   font-size: 15px;
   text-transform: uppercase;
   letter-spacing: 3px;
-  text-shadow: 0 0 12px rgba(68, 68, 102, 0.4);
+  text-shadow: none;
   pointer-events: none;
   z-index: 1;
 }
@@ -395,7 +415,7 @@
   background: rgba(255, 0, 255, 0.12) !important;
   border-color: rgba(255, 0, 255, 0.3);
   color: #ff00ff;
-  text-shadow: 0 0 6px rgba(255, 0, 255, 0.4);
+  text-shadow: none;
 }
 
 .tree-toggle {
@@ -444,7 +464,7 @@
   z-index: 10000;
   background: #151528;
   border: 1px solid #2a2a44;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), 0 0 8px rgba(255, 0, 255, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
   font-family: monospace;
   font-size: 12px;
   color: #aaaacc;
@@ -487,7 +507,7 @@
   top: 0;
   background: #151528;
   border: 1px solid #2a2a44;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), 0 0 8px rgba(255, 0, 255, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
   min-width: 140px;
   padding: 4px 0;
 }
@@ -533,7 +553,7 @@
 
 .inspector-header-name {
   color: #00eeff;
-  text-shadow: 0 0 6px rgba(0, 238, 255, 0.3);
+  text-shadow: none;
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -578,7 +598,7 @@
 
 .inspector-section-title {
   color: #ff00ff;
-  text-shadow: 0 0 6px rgba(255, 0, 255, 0.3);
+  text-shadow: none;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -651,7 +671,6 @@
 
 .inspector-number-field:focus {
   border-color: #ff00ff;
-  box-shadow: 0 0 4px rgba(255, 0, 255, 0.2);
 }
 
 .inspector-number-field:disabled {
@@ -742,7 +761,6 @@
   height: 12px;
   border-radius: 50%;
   background: #ff00ff;
-  box-shadow: 0 0 6px rgba(255, 0, 255, 0.4);
   cursor: pointer;
 }
 
@@ -752,7 +770,6 @@
   border: none;
   border-radius: 50%;
   background: #ff00ff;
-  box-shadow: 0 0 6px rgba(255, 0, 255, 0.4);
   cursor: pointer;
 }
 
@@ -795,7 +812,7 @@
 
 .project-explorer-title {
   color: #ff00ff;
-  text-shadow: 0 0 6px rgba(255, 0, 255, 0.3);
+  text-shadow: none;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -811,12 +828,11 @@
   cursor: pointer;
   text-transform: uppercase;
   letter-spacing: 1px;
-  transition: background 0.15s, box-shadow 0.15s;
+  transition: background 0.15s;
 }
 
 .project-explorer-new-btn:hover {
   background: rgba(255, 0, 255, 0.12);
-  box-shadow: 0 0 8px rgba(255, 0, 255, 0.2);
 }
 
 .project-explorer-list {
@@ -858,7 +874,7 @@
   background: rgba(255, 0, 255, 0.12) !important;
   border-color: rgba(255, 0, 255, 0.3);
   color: #ff00ff;
-  text-shadow: 0 0 6px rgba(255, 0, 255, 0.4);
+  text-shadow: none;
 }
 
 .project-explorer-item-icon {
@@ -876,5 +892,5 @@
 
 .project-explorer-dirty {
   color: #ff00ff;
-  text-shadow: 0 0 4px rgba(255, 0, 255, 0.5);
+  text-shadow: none;
 }
