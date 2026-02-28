@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { emissiveMat, makeLabel } from "./shared.js";
+import { glowMat, makeLabel } from "./shared.js";
 
 export function makeTroll(): THREE.Group {
   const g = new THREE.Group();
-  const trollMat = emissiveMat(0x556655, 0x334433, 1.8);
+  const trollMat = glowMat(0x556655, 3);
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(1.1, 9, 7), trollMat);
   body.position.y = 1.1;
@@ -19,11 +19,11 @@ export function makeTroll(): THREE.Group {
   const rightFist = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), trollMat);
   rightFist.position.set(1.65, 0.42, 0);
 
-  const noseMat = emissiveMat(0x445544, 0x223322, 1.5);
+  const noseMat = glowMat(0x445544, 2);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 6), noseMat);
   nose.position.set(0, 2.58, 0.6);
 
-  const eyeMat = emissiveMat(0xdddd00, 0xaaaa00, 5);
+  const eyeMat = glowMat(0xdddd00, 6);
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), eyeMat);
   leftEye.position.set(-0.25, 2.75, 0.58);
   const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), eyeMat);

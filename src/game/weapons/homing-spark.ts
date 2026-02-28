@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, BOUND, bMat, nearestMonster, flash, disposeMesh } from "./shared.js";
+import { IWeapon, WeaponCtx, BOUND, glowMat, nearestMonster, flash, disposeMesh } from "./shared.js";
 
 export class HomingSpark implements IWeapon {
   name = "HOMING SPARK";
@@ -29,7 +29,7 @@ export class HomingSpark implements IWeapon {
 
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.2, 8, 6),
-      bMat(0xaaddff, 0x88ccff, 6)
+      glowMat(0xaaddff, 7)
     );
     mesh.position.copy(spawnPos);
     scene.add(mesh);

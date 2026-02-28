@@ -1,13 +1,9 @@
 import * as THREE from "three";
 import { CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 
-export function emissiveMat(color: number, emissive: number, ei = 2.5) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    emissive,
-    emissiveIntensity: ei,
-    roughness: 0.4,
-    metalness: 0,
+export function glowMat(color: number, intensity = 5) {
+  return new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color).multiplyScalar(intensity),
   });
 }
 

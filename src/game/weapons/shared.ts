@@ -17,8 +17,10 @@ export interface IWeapon {
 
 export const BOUND = 30;
 
-export function bMat(color: number, emissive: number, ei = 3): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: ei, roughness: 0.4 });
+export function glowMat(color: number, intensity = 5): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color).multiplyScalar(intensity),
+  });
 }
 
 export function nearestMonster(player: THREE.Group, monsters: THREE.Group[]): THREE.Group | null {

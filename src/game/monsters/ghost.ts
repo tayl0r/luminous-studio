@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { emissiveMat, makeLabel } from "./shared.js";
+import { glowMat, makeLabel } from "./shared.js";
 
 export function makeGhost(): THREE.Group {
   const g = new THREE.Group();
-  const ghostMat = emissiveMat(0xddeeff, 0x99bbff, 3);
+  const ghostMat = glowMat(0xddeeff, 4);
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), ghostMat);
   body.position.y = 0.85;
@@ -27,7 +27,7 @@ export function makeGhost(): THREE.Group {
   const tailC = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), ghostMat);
   tailC.position.set(0, 0.28, 0);
 
-  const eyeMat = emissiveMat(0x001155, 0x000033, 0.5);
+  const eyeMat = glowMat(0x001155, 1);
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), eyeMat);
   leftEye.position.set(-0.17, 2.05, 0.38);
   const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), eyeMat);

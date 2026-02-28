@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, BOUND, bMat, nearestMonster, flash, disposeMesh, tickCooldowns } from "./shared.js";
+import { IWeapon, WeaponCtx, BOUND, glowMat, nearestMonster, flash, disposeMesh, tickCooldowns } from "./shared.js";
 
 export class EchoBoomerang implements IWeapon {
   name = "ECHO BOOMERANG";
@@ -36,7 +36,7 @@ export class EchoBoomerang implements IWeapon {
     const vel = dir.clone().multiplyScalar(11);
     const group = new THREE.Group();
 
-    const mat = bMat(0x00ffcc, 0x00aa88, 5);
+    const mat = glowMat(0x00ffcc, 6);
     const armH = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.12), mat.clone());
     const armV = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.12), mat.clone());
     armV.rotation.z = Math.PI / 2;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, BOUND, bMat, flash, disposeMesh, tickCooldowns } from "./shared.js";
+import { IWeapon, WeaponCtx, BOUND, glowMat, flash, disposeMesh, tickCooldowns } from "./shared.js";
 
 export class PrismSpike implements IWeapon {
   name = "PRISM SPIKE";
@@ -26,7 +26,7 @@ export class PrismSpike implements IWeapon {
     const theta = Math.random() * Math.PI * 2;
     const vel = new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta)).multiplyScalar(16);
 
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), bMat(0xff00aa, 0xcc0088, 5));
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), glowMat(0xff00aa, 6));
     mesh.scale.set(1, 1.6, 1);
     mesh.position.copy(player.position).add(new THREE.Vector3(0, 1.2, 0));
 

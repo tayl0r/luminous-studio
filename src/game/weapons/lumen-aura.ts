@@ -11,8 +11,8 @@ export class LumenAura implements IWeapon {
     this.enemyCooldowns.clear();
     this.auraMesh = new THREE.Mesh(
       new THREE.SphereGeometry(3, 16, 12),
-      new THREE.MeshStandardMaterial({
-        color: 0x00ff44,
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0x00ff44).multiplyScalar(4),
         transparent: true,
         opacity: 0.12,
         side: THREE.DoubleSide,

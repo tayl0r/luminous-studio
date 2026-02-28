@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import { emissiveMat, makeLabel } from "./shared.js";
+import { glowMat, makeLabel } from "./shared.js";
 
 export function makeVampire(): THREE.Group {
   const g = new THREE.Group();
-  const capeMat = emissiveMat(0x110011, 0x220022, 1.5);
-  const bodyMat = emissiveMat(0x660011, 0x440008, 2);
-  const skinMat = emissiveMat(0xfae0cc, 0xddaa88, 1.5);
+  const capeMat = glowMat(0x220022, 2);
+  const bodyMat = glowMat(0x660011, 3);
+  const skinMat = glowMat(0xfae0cc, 2);
 
   const capeBody = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.12), capeMat);
   capeBody.position.y = 0.95;
@@ -25,17 +25,17 @@ export function makeVampire(): THREE.Group {
 
   const widowPeak = new THREE.Mesh(
     new THREE.BoxGeometry(0.35, 0.18, 0.1),
-    emissiveMat(0x111111, 0x000000, 1)
+    glowMat(0x111111, 1)
   );
   widowPeak.position.set(0, 3.03, -0.1);
 
-  const fangMat = emissiveMat(0xffffff, 0xeeeeff, 2);
+  const fangMat = glowMat(0xffffff, 3);
   const leftFang = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.04), fangMat);
   leftFang.position.set(-0.1, 2.5, 0.4);
   const rightFang = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.04), fangMat);
   rightFang.position.set(0.1, 2.5, 0.4);
 
-  const eyeMat = emissiveMat(0xff0022, 0xcc0011, 8);
+  const eyeMat = glowMat(0xff0022, 8);
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), eyeMat);
   leftEye.position.set(-0.16, 2.72, 0.38);
   const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), eyeMat);

@@ -36,11 +36,8 @@ export class StaticStrike implements IWeapon {
     const tx = target.position.x;
     const tz = target.position.z;
 
-    const cylMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xffffff,
-      emissiveIntensity: 8,
-      roughness: 0.4,
+    const cylMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0xffffff).multiplyScalar(10),
       transparent: true,
       opacity: 0,
     });
@@ -48,7 +45,7 @@ export class StaticStrike implements IWeapon {
     cylinder.position.set(tx, 5, tz);
 
     const flashMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+      color: new THREE.Color(0xffffff).multiplyScalar(8),
       transparent: true,
       opacity: 1,
     });
@@ -72,7 +69,7 @@ export class StaticStrike implements IWeapon {
 
     for (const e of this.active) {
       e.age += dt;
-      const cylMat = e.cylinder.material as THREE.MeshStandardMaterial;
+      const cylMat = e.cylinder.material as THREE.MeshBasicMaterial;
       const flashMat = e.flashMesh.material as THREE.MeshBasicMaterial;
 
       if (e.age < 0.35) {

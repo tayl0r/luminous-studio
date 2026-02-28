@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, BOUND, bMat, nearestMonster, flash, disposeMesh } from "./shared.js";
+import { IWeapon, WeaponCtx, BOUND, glowMat, nearestMonster, flash, disposeMesh } from "./shared.js";
 
 export class VectorDart implements IWeapon {
   name = "VECTOR DART";
@@ -37,7 +37,7 @@ export class VectorDart implements IWeapon {
 
     const mesh = new THREE.Mesh(
       new THREE.ConeGeometry(0.12, 0.35, 4),
-      bMat(0xffee00, 0xffaa00, 5)
+      glowMat(0xffee00, 6)
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.copy(spawnPos);

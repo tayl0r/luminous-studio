@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, bMat, flash, disposeMesh } from "./shared.js";
+import { IWeapon, WeaponCtx, glowMat, flash, disposeMesh } from "./shared.js";
 
 export class NovaArc implements IWeapon {
   name = "NOVA ARC";
@@ -34,7 +34,7 @@ export class NovaArc implements IWeapon {
 
     const mesh = new THREE.Mesh(
       new THREE.TorusGeometry(0.55, 0.12, 6, 8, Math.PI * 0.75),
-      bMat(0xff8800, 0xff5500, 5)
+      glowMat(0xff8800, 6)
     );
     mesh.position.copy(player.position).add(new THREE.Vector3(0, 1.5, 0));
     scene.add(mesh);

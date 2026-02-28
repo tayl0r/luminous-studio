@@ -17,8 +17,7 @@ const GW = 320, GH = 180;
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setSize(GW, GH);
 renderer.setPixelRatio(1);
-renderer.toneMapping = THREE.ReinhardToneMapping;
-renderer.toneMappingExposure = 2.2;
+renderer.toneMapping = THREE.NoToneMapping;
 
 Object.assign(renderer.domElement.style, {
   width: "100vw",
@@ -51,20 +50,14 @@ const CAM_OFFSET = new THREE.Vector3(0, 13, 9);
 // ─── Post-processing ─────────────────────────────────────────────────────────
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(GW, GH), 0.6, 0.4, 0.3);
+const bloom = new UnrealBloomPass(new THREE.Vector2(GW, GH), 3.5, 0.1, 1.0);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
-
-// ─── Lighting ────────────────────────────────────────────────────────────────
-scene.add(new THREE.AmbientLight(0x220044, 2));
-const sun = new THREE.DirectionalLight(0xffffff, 0.5);
-sun.position.set(5, 12, 4);
-scene.add(sun);
 
 // ─── Ground ──────────────────────────────────────────────────────────────────
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(64, 64),
-  new THREE.MeshStandardMaterial({ color: 0x07001a, roughness: 1 })
+  new THREE.MeshBasicMaterial({ color: 0x07001a })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
@@ -81,13 +74,9 @@ addGrid(64, 32, 0x3300bb, 0.35);
 addGrid(64, 8, 0x8822ff, 0.65);
 
 // ─── Material helper ─────────────────────────────────────────────────────────
-function emissiveMat(color: number, emissive: number, ei = 2.5) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    emissive,
-    emissiveIntensity: ei,
-    roughness: 0.4,
-    metalness: 0,
+function glowMat(color: number, intensity = 5) {
+  return new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color).multiplyScalar(intensity),
   });
 }
 
@@ -95,7 +84,7 @@ function emissiveMat(color: number, emissive: number, ei = 2.5) {
 const player = new THREE.Group();
 scene.add(player);
 
-const bodyMat = emissiveMat(0x00eeff, 0x0066cc, 2.8);
+const bodyMat = glowMat(0x00eeff, 5);
 
 const bodyBlob  = new THREE.Mesh(new THREE.SphereGeometry(0.85, 9, 7), bodyMat);
 const torsoBlob = new THREE.Mesh(new THREE.SphereGeometry(0.65, 9, 7), bodyMat);
@@ -107,19 +96,19 @@ torsoBlob.position.y = BASE.torso;
 headBlob.position.y  = BASE.head;
 
 // Eyes
-const eyeMat = emissiveMat(0xffee00, 0xffaa00, 6);
+const eyeMat = glowMat(0xffee00, 8);
 const eyeL   = new THREE.Mesh(new THREE.SphereGeometry(0.10, 7, 6), eyeMat);
 const eyeR   = new THREE.Mesh(new THREE.SphereGeometry(0.10, 7, 6), eyeMat);
 eyeL.position.set(-0.22, 2.97, 0.45);
 eyeR.position.set( 0.22, 2.97, 0.45);
 
 // Nose
-const noseMat = emissiveMat(0xff3300, 0xff1100, 5);
+const noseMat = glowMat(0xff3300, 6);
 const nose    = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 6), noseMat);
 nose.position.set(0, 2.83, 0.50);
 
 // Stubby arms
-const armMat = emissiveMat(0x00ccff, 0x004499, 2.2);
+const armMat = glowMat(0x00ccff, 4);
 for (const side of [-1, 1]) {
   const arm = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 6), armMat);
   arm.position.set(side * 1.02, 2.08, 0.1);
@@ -127,11 +116,6 @@ for (const side of [-1, 1]) {
 }
 
 player.add(bodyBlob, torsoBlob, headBlob, eyeL, eyeR, nose);
-
-// Player glow light
-const playerLight = new THREE.PointLight(0x00aaff, 5, 8);
-playerLight.position.y = 1.5;
-player.add(playerLight);
 
 player.position.set(0, 0, 4);
 
@@ -145,25 +129,18 @@ shadow.position.y = 0.01;
 scene.add(shadow);
 
 // ─── World decorations ───────────────────────────────────────────────────────
-const palette: [number, number][] = [
-  [0xff00ff, 0xaa00cc],
-  [0x00ff99, 0x00aa44],
-  [0xff8800, 0xff4400],
-  [0xff0066, 0xaa0033],
-  [0xaaff00, 0x55aa00],
-  [0x00ffff, 0x0088bb],
-];
+const palette = [0xff00ff, 0x00ff99, 0xff8800, 0xff0066, 0xaaff00, 0x00ffff];
 
 const rng = (min: number, max: number) => min + Math.random() * (max - min);
 
 for (let i = 0; i < 30; i++) {
-  const [c, e] = palette[i % palette.length];
+  const c = palette[i % palette.length];
   const r = rng(0.18, 0.58);
   const isCrystal = Math.random() < 0.4;
   const geo = isCrystal
     ? new THREE.BoxGeometry(r, r * rng(2, 5), r)
     : new THREE.SphereGeometry(r, 8, 6);
-  const mesh = new THREE.Mesh(geo, emissiveMat(c, e, 2.8));
+  const mesh = new THREE.Mesh(geo, glowMat(c, 5));
   const angle = Math.random() * Math.PI * 2;
   const dist  = 5 + Math.random() * 19;
   mesh.position.set(
@@ -171,8 +148,6 @@ for (let i = 0; i < 30; i++) {
     isCrystal ? r * rng(1, 2.5) : r,
     Math.sin(angle) * dist
   );
-  // Occasional point light on decorations
-  if (i % 4 === 0) mesh.add(new THREE.PointLight(e, 2, 5));
   scene.add(mesh);
 }
 
@@ -310,7 +285,8 @@ function animate() {
   nose.position.y = headY - 0.07;
 
   // Eye glow pulse
-  eyeMat.emissiveIntensity = 5.5 + Math.sin(t * 2.8) * 1.8;
+  const pulse = 8 + Math.sin(t * 2.8) * 3;
+  eyeMat.color.set(0xffee00).multiplyScalar(pulse);
 
   // Shadow tracks player on the ground
   shadow.position.set(player.position.x, 0.01, player.position.z);
@@ -346,22 +322,17 @@ function animate() {
       const on = m.userData.flashTimer > 0;
       m.traverse(c => {
         if (!(c instanceof THREE.Mesh)) return;
-        const mat = c.material as THREE.MeshStandardMaterial;
-        if (!mat.isMeshStandardMaterial) return;
+        const mat = c.material as THREE.MeshBasicMaterial;
+        if (!mat.isMeshBasicMaterial) return;
         if (on) {
-          if (c.userData.origMat === undefined) {
-            const cloned = mat.clone();
-            c.userData.origMat = c.material; // store reference to original
-            c.material = cloned;
+          if (c.userData.origColor === undefined) {
+            c.userData.origColor = mat.color.clone();
           }
-          const orig = c.userData.origMat as THREE.MeshStandardMaterial;
-          (c.material as THREE.MeshStandardMaterial).emissiveIntensity = orig.emissiveIntensity + 5;
-          (c.material as THREE.MeshStandardMaterial).emissive.setHex(0xffffff);
+          mat.color.set(0xffffff).multiplyScalar(10);
         } else {
-          if (c.userData.origMat !== undefined) {
-            (c.material as THREE.Material).dispose(); // dispose the clone
-            c.material = c.userData.origMat;
-            delete c.userData.origMat;
+          if (c.userData.origColor !== undefined) {
+            mat.color.copy(c.userData.origColor);
+            delete c.userData.origColor;
           }
         }
       });

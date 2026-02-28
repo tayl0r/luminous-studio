@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { emissiveMat, makeLabel } from "./shared.js";
+import { glowMat, makeLabel } from "./shared.js";
 
 export function makeOrc(): THREE.Group {
   const g = new THREE.Group();
-  const orcMat = emissiveMat(0x264d00, 0x1a3300, 2);
+  const orcMat = glowMat(0x264d00, 3);
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.78, 9, 7), orcMat);
   body.position.y = 0.85;
@@ -19,14 +19,14 @@ export function makeOrc(): THREE.Group {
   const rightArm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), orcMat);
   rightArm.position.set(1.18, 0.9, 0);
 
-  const tuskMat = emissiveMat(0xf5e6c8, 0xddcc99, 1);
+  const tuskMat = glowMat(0xf5e6c8, 2);
   const tuskGeo = new THREE.BoxGeometry(0.07, 0.22, 0.07);
   const leftTusk = new THREE.Mesh(tuskGeo, tuskMat);
   leftTusk.position.set(-0.17, 1.78, 0.44);
   const rightTusk = new THREE.Mesh(tuskGeo, tuskMat);
   rightTusk.position.set(0.17, 1.78, 0.44);
 
-  const eyeMat = emissiveMat(0xff2200, 0xcc0000, 6);
+  const eyeMat = glowMat(0xff2200, 8);
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), eyeMat);
   leftEye.position.set(-0.2, 2.07, 0.45);
   const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), eyeMat);

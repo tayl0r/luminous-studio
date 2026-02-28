@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, bMat, flash, disposeMesh } from "./shared.js";
+import { IWeapon, WeaponCtx, glowMat, flash, disposeMesh } from "./shared.js";
 
 export class SolarSentinel implements IWeapon {
   name = "SOLAR SENTINEL";
@@ -8,7 +8,6 @@ export class SolarSentinel implements IWeapon {
   protected orbitDir = -1; // CW
   protected startAngle = 0;
   protected color = 0xffcc00;
-  protected emissive = 0xffaa00;
 
   protected octMesh: THREE.Mesh | null = null;
   protected reticleMesh: THREE.Mesh | null = null;
@@ -22,7 +21,7 @@ export class SolarSentinel implements IWeapon {
 
     this.octMesh = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.4),
-      bMat(this.color, this.emissive, 5)
+      glowMat(this.color, 6)
     );
     this.reticleMesh = new THREE.Mesh(
       new THREE.RingGeometry(0.5, 0.8, 16),
@@ -71,7 +70,7 @@ export class SolarSentinel implements IWeapon {
       for (let i = 0; i < 4; i++) {
         const blobMesh = new THREE.Mesh(
           new THREE.SphereGeometry(0.18, 6, 6),
-          bMat(this.color, this.emissive, 4)
+          glowMat(this.color, 5)
         );
         blobMesh.position.set(ox, 2, oz);
         scene.add(blobMesh);

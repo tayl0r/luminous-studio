@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, bMat, nearestMonster, flash, disposeMesh, tickCooldowns } from "./shared.js";
+import { IWeapon, WeaponCtx, glowMat, nearestMonster, flash, disposeMesh, tickCooldowns } from "./shared.js";
 
 export class PlasmaDropWeapon implements IWeapon {
   name = "PLASMA DROP";
@@ -34,7 +34,7 @@ export class PlasmaDropWeapon implements IWeapon {
 
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.2, 8, 6),
-      bMat(0x0088ff, 0x0044cc, 4)
+      glowMat(0x0088ff, 5)
     );
     mesh.position.set(targetX, 5, targetZ);
     scene.add(mesh);
@@ -58,7 +58,7 @@ export class PlasmaDropWeapon implements IWeapon {
         d.alive = false;
 
         const poolMat = new THREE.MeshBasicMaterial({
-          color: 0x00aaff,
+          color: new THREE.Color(0x00aaff).multiplyScalar(5),
           transparent: true,
           opacity: 0.6,
         });

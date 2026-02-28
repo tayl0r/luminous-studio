@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, bMat, flash, disposeMesh } from "./shared.js";
+import { IWeapon, WeaponCtx, glowMat, flash, disposeMesh } from "./shared.js";
 
 export class PhotonSlash implements IWeapon {
   name = "PHOTON SLASH";
@@ -24,7 +24,7 @@ export class PhotonSlash implements IWeapon {
     const left = fwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
     const right = fwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
 
-    const mat = bMat(0x00ffff, 0x00aadd, 5);
+    const mat = glowMat(0x00ffff, 6);
 
     const meshL = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.25), mat.clone());
     meshL.rotation.x = -Math.PI / 2;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, BOUND, bMat, flash, disposeMesh, tickCooldowns } from "./shared.js";
+import { IWeapon, WeaponCtx, BOUND, glowMat, flash, disposeMesh, tickCooldowns } from "./shared.js";
 
 export class OrbitalCore implements IWeapon {
   name = "ORBITAL CORE";
@@ -20,7 +20,7 @@ export class OrbitalCore implements IWeapon {
     // 1 sphere at level 1
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.3, 8, 6),
-      bMat(0x8800ff, 0x6600cc, 4)
+      glowMat(0x8800ff, 5)
     );
     mesh.position.set(2, 1.5, 0);
     this.pivot.add(mesh);

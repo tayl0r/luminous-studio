@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { IWeapon, WeaponCtx, BOUND, bMat, flash, disposeMesh, tickCooldowns } from "./shared.js";
+import { IWeapon, WeaponCtx, BOUND, glowMat, flash, disposeMesh, tickCooldowns } from "./shared.js";
 
 export class KineticFragment implements IWeapon {
   name = "KINETIC FRAGMENT";
@@ -28,7 +28,7 @@ export class KineticFragment implements IWeapon {
 
     const mesh = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.1, 0.45, 4, 8),
-      bMat(0xffffff, 0xaaaaff, 4)
+      glowMat(0xffffff, 5)
     );
     mesh.position.copy(player.position).add(new THREE.Vector3(0, 1, 0));
     scene.add(mesh);

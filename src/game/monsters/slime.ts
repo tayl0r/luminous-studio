@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { emissiveMat, makeLabel } from "./shared.js";
+import { glowMat, makeLabel } from "./shared.js";
 
 export function makeSlime(): THREE.Group {
   const g = new THREE.Group();
-  const slimeMat = emissiveMat(0x33dd33, 0x00aa00, 2.5);
-  const slimeMat2 = emissiveMat(0x44ff44, 0x00cc00, 2.5);
+  const slimeMat = glowMat(0x33dd33, 4);
+  const slimeMat2 = glowMat(0x44ff44, 4);
 
   const baseBody = new THREE.Mesh(new THREE.SphereGeometry(0.72, 10, 8), slimeMat);
   baseBody.position.y = 0.43;
@@ -16,8 +16,8 @@ export function makeSlime(): THREE.Group {
   const bloblet2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 7, 5), slimeMat2);
   bloblet2.position.set(-0.45, 0.22, 0.38);
 
-  const eyeMat = emissiveMat(0xffffff, 0x99ff99, 5);
-  const pupilMat = emissiveMat(0x001100, 0x002200, 1);
+  const eyeMat = glowMat(0xffffff, 5);
+  const pupilMat = glowMat(0x001100, 1);
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), eyeMat);
   leftEye.position.set(-0.2, 0.73, 0.36);
   const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), eyeMat);

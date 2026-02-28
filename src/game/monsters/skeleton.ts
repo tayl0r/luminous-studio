@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { emissiveMat, makeLabel } from "./shared.js";
+import { glowMat, makeLabel } from "./shared.js";
 
 export function makeSkeleton(): THREE.Group {
   const g = new THREE.Group();
-  const boneMat = emissiveMat(0xddc88a, 0xbbaa66, 1.5);
+  const boneMat = glowMat(0xddc88a, 3);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 9, 7), boneMat);
   head.position.y = 2.15;
@@ -26,7 +26,7 @@ export function makeSkeleton(): THREE.Group {
   const rightLeg = new THREE.Mesh(legGeo, boneMat);
   rightLeg.position.set(0.1, 0.35, 0);
 
-  const eyeMat = emissiveMat(0x00ff66, 0x00cc44, 7);
+  const eyeMat = glowMat(0x00ff66, 8);
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), eyeMat);
   leftEye.position.set(-0.12, 2.2, 0.31);
   const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), eyeMat);
