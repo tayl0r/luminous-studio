@@ -11,6 +11,9 @@ interface AiMessage {
   streaming?: boolean;
   toolStatus?: string;
   fullPrompt?: string;
+  thinkingText?: string;
+  toolName?: string;
+  toolInputText?: string;
 }
 
 const LS_SESSION_ID = "ai-modeler-session-id";
@@ -69,6 +72,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
   const streamTextRef = useRef("");
   const promptRef = useRef<string | undefined>(undefined);
   const [promptModal, setPromptModal] = useState<string | null>(null);
+  const [detailModal, setDetailModal] = useState<{ title: string; body: string } | null>(null);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -141,12 +145,37 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
               return next;
             });
           },
+          onThinking: (thinkingText: string) => {
+            setMessages((prev) => {
+              const next = [...prev];
+              const last = next[next.length - 1];
+              if (last && last.streaming) {
+                next[next.length - 1] = { ...last, thinkingText };
+              }
+              return next;
+            });
+          },
           onTool: (tool) => {
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
               if (last && last.streaming) {
-                next[next.length - 1] = { ...last, toolStatus: `Using ${tool.name}...` };
+                next[next.length - 1] = {
+                  ...last,
+                  toolStatus: `Using ${tool.name}...`,
+                  toolName: tool.name,
+                  toolInputText: "",
+                };
+              }
+              return next;
+            });
+          },
+          onToolInput: (json: string) => {
+            setMessages((prev) => {
+              const next = [...prev];
+              const last = next[next.length - 1];
+              if (last && last.streaming) {
+                next[next.length - 1] = { ...last, toolInputText: json };
               }
               return next;
             });
@@ -156,7 +185,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
               const next = [...prev];
               const last = next[next.length - 1];
               if (last && last.streaming) {
-                next[next.length - 1] = { ...last, toolStatus: undefined };
+                next[next.length - 1] = { ...last, toolStatus: undefined, toolName: undefined, toolInputText: undefined };
               }
               return next;
             });
@@ -259,8 +288,32 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
                   </button>
                 )}
                 {msg.streaming && <span className="ai-modeler-cursor" />}
+                {msg.streaming && msg.thinkingText && (
+                  <div className="ai-modeler-tool-status">
+                    thinking...
+                    <button
+                      className="ai-modeler-info-btn"
+                      onClick={() => setDetailModal({ title: "THINKING", body: msg.thinkingText! })}
+                      title="View thinking"
+                    >
+                      i
+                    </button>
+                  </div>
+                )}
                 {msg.toolStatus && (
-                  <div className="ai-modeler-tool-status">{msg.toolStatus}</div>
+                  <div className="ai-modeler-tool-status">
+                    {msg.toolStatus}
+                    <button
+                      className="ai-modeler-info-btn"
+                      onClick={() => setDetailModal({
+                        title: `TOOL: ${msg.toolName ?? "unknown"}`,
+                        body: msg.toolInputText || "(no input yet)",
+                      })}
+                      title="View tool input"
+                    >
+                      i
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
@@ -302,6 +355,18 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
               <button className="ai-modeler-modal-close" onClick={() => setPromptModal(null)}>X</button>
             </div>
             <pre className="ai-modeler-modal-body">{promptModal}</pre>
+          </div>
+        </div>
+      )}
+
+      {detailModal && (
+        <div className="ai-modeler-modal-overlay" onClick={() => setDetailModal(null)}>
+          <div className="ai-modeler-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ai-modeler-modal-header">
+              <span>{detailModal.title}</span>
+              <button className="ai-modeler-modal-close" onClick={() => setDetailModal(null)}>X</button>
+            </div>
+            <pre className="ai-modeler-modal-body">{detailModal.body}</pre>
           </div>
         </div>
       )}

@@ -84,7 +84,6 @@ const aiInflight = new Set<string>();
 
 /** Events dropped entirely — never forwarded to the client. */
 const IGNORED_EVENTS: Record<string, Set<string> | true> = {
-  "content_block_delta": true,
   "rate_limit_event": true,
   "system": new Set(["hook_started", "hook_response", "init"]),
 };
@@ -544,9 +543,13 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
 
             /** Write an SSE event to the client and log it. */
             const sendSSE = (event: string, data: unknown) => {
-              console.log(`${tag} → ${event}`, event === "message"
-                ? `type=${(data as { type?: string }).type}`
-                : "");
+              if (event === "message") {
+                const d = data as Record<string, unknown>;
+                const preview = JSON.stringify(data).slice(0, 300);
+                console.log(`${tag} → message type=${d.type} subtype=${d.subtype ?? "-"} | ${preview}`);
+              } else {
+                console.log(`${tag} → ${event}`);
+              }
               res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
             };
 
@@ -555,111 +558,129 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
               sendSSE("prompt", { text: fullMessage });
             }
 
-            const args = ["-p", "--verbose", "--output-format", "stream-json", "--include-partial-messages"];
-            if (isNew) {
-              args.push("--session-id", sessionId);
-            } else {
-              args.push("--resume", sessionId);
-            }
+            const baseArgs = ["-p", "--verbose", "--output-format", "stream-json", "--include-partial-messages"];
 
-            console.log(`${tag} spawning: claude ${args.join(" ")}`);
-            let settled = false;
-            const child = spawn("claude", args, { stdio: ["pipe", "pipe", "pipe"] });
+            // Always try --resume first. If the session doesn't exist yet,
+            // the CLI will fail and we retry with --session-id.
+            const startChild = (mode: "resume" | "new") => {
+              const args = [...baseArgs, mode === "resume" ? "--resume" : "--session-id", sessionId];
+              console.log(`${tag} spawning (${mode}): claude ${args.join(" ")}`);
 
-            const timeout = setTimeout(() => {
-              if (!settled) {
-                sendSSE("error", { error: "Request timed out after 180 seconds" });
-                child.kill();
-              }
-            }, 180_000);
+              let settled = false;
+              let lineBuf = "";
+              let doneSent = false;
+              const stderrChunks: Buffer[] = [];
+              const child = spawn("claude", args, { stdio: ["pipe", "pipe", "pipe"] });
 
-            req.on("close", () => {
-              if (!settled) {
-                console.log(`${tag} client disconnected, killing child`);
-                child.kill();
-              }
-            });
-
-            child.stdin.write(fullMessage);
-            child.stdin.end();
-
-            child.stdin.on("error", () => { /* swallow EPIPE */ });
-
-            let lineBuf = "";
-            let doneSent = false;
-            const stderrChunks: Buffer[] = [];
-
-            child.stdout.on("data", (chunk: Buffer) => {
-              lineBuf += chunk.toString("utf-8");
-              const lines = lineBuf.split("\n");
-              lineBuf = lines.pop()!;
-              for (const line of lines) {
-                if (!line.trim()) continue;
-                try {
-                  const raw = JSON.parse(line);
-                  // Track done state before filtering
-                  if (raw.type === "result" && raw.subtype === "success") {
-                    doneSent = true;
-                  }
-                  const cleaned = cleanEvent(raw);
-                  if (cleaned) {
-                    sendSSE("message", cleaned);
-                  }
-                } catch {
-                  console.warn(`${tag} malformed NDJSON line: ${line.slice(0, 200)}`);
+              const timeout = setTimeout(() => {
+                if (!settled) {
+                  sendSSE("error", { error: "Request timed out after 180 seconds" });
+                  child.kill();
                 }
-              }
-            });
+              }, 180_000);
 
-            child.stderr.on("data", (chunk: Buffer) => {
-              stderrChunks.push(chunk);
-              console.warn(`${tag} stderr: ${chunk.toString("utf-8").trimEnd()}`);
-            });
+              req.on("close", () => {
+                if (!settled) {
+                  console.log(`${tag} client disconnected, killing child`);
+                  child.kill();
+                }
+              });
 
-            const cleanup = (reason: string) => {
-              console.log(`${tag} cleanup (${reason})`);
-              aiInflight.delete(sessionId);
-              clearTimeout(timeout);
-              res.end();
+              child.stdin.write(fullMessage);
+              child.stdin.end();
+              child.stdin.on("error", () => { /* swallow EPIPE */ });
+
+              child.stdout.on("data", (chunk: Buffer) => {
+                lineBuf += chunk.toString("utf-8");
+                const lines = lineBuf.split("\n");
+                lineBuf = lines.pop()!;
+                for (const line of lines) {
+                  if (!line.trim()) continue;
+                  try {
+                    const raw = JSON.parse(line);
+                    console.log(`${tag} raw: type=${raw.type} subtype=${raw.subtype ?? "-"}`);
+                    if (raw.type === "result" && raw.subtype === "success") {
+                      doneSent = true;
+                    }
+                    const cleaned = cleanEvent(raw);
+                    if (cleaned) {
+                      sendSSE("message", cleaned);
+                    }
+                  } catch {
+                    console.warn(`${tag} malformed NDJSON line: ${line.slice(0, 200)}`);
+                  }
+                }
+              });
+
+              child.stderr.on("data", (chunk: Buffer) => {
+                stderrChunks.push(chunk);
+                console.warn(`${tag} stderr: ${chunk.toString("utf-8").trimEnd()}`);
+              });
+
+              const cleanup = (reason: string) => {
+                console.log(`${tag} cleanup (${reason})`);
+                aiInflight.delete(sessionId);
+                clearTimeout(timeout);
+                res.end();
+              };
+
+              child.on("error", (err: NodeJS.ErrnoException) => {
+                if (settled) return;
+                settled = true;
+                const msg = err.code === "ENOENT"
+                  ? "Claude CLI not found on PATH"
+                  : err.message;
+                sendSSE("error", { error: msg });
+                cleanup("spawn error");
+              });
+
+              child.on("close", (code) => {
+                if (settled) return;
+                settled = true;
+                console.log(`${tag} process closed with code ${code}`);
+
+                const stderr = Buffer.concat(stderrChunks).toString("utf-8");
+
+                // Retry: --resume failed because session doesn't exist → try --session-id
+                if (code !== 0 && mode === "resume" && isNew && stderr.includes("No session found")) {
+                  console.log(`${tag} session not found, retrying with --session-id`);
+                  startChild("new");
+                  return;
+                }
+                // Retry: --session-id failed because session already exists → try --resume
+                if (code !== 0 && mode === "new" && stderr.includes("already in use")) {
+                  console.log(`${tag} session already exists, retrying with --resume`);
+                  startChild("resume");
+                  return;
+                }
+
+                // Flush remaining buffer
+                if (lineBuf.trim()) {
+                  try {
+                    const raw = JSON.parse(lineBuf);
+                    if (raw.type === "result" && raw.subtype === "success") {
+                      doneSent = true;
+                    }
+                    const cleaned = cleanEvent(raw);
+                    if (cleaned) {
+                      sendSSE("message", cleaned);
+                    }
+                  } catch {
+                    console.warn(`${tag} unparseable lineBuf: ${lineBuf.slice(0, 200)}`);
+                  }
+                }
+                if (code !== 0) {
+                  sendSSE("error", { error: stderr || `Process exited with code ${code}` });
+                } else if (!doneSent) {
+                  sendSSE("error", { error: "CLI exited without a result event" });
+                }
+                cleanup(`exit ${code}`);
+              });
             };
 
-            child.on("error", (err: NodeJS.ErrnoException) => {
-              if (settled) return;
-              settled = true;
-              const msg = err.code === "ENOENT"
-                ? "Claude CLI not found on PATH"
-                : err.message;
-              sendSSE("error", { error: msg });
-              cleanup("spawn error");
-            });
-
-            child.on("close", (code) => {
-              if (settled) return;
-              settled = true;
-              console.log(`${tag} process closed with code ${code}`);
-              // Flush remaining buffer
-              if (lineBuf.trim()) {
-                try {
-                  const raw = JSON.parse(lineBuf);
-                  if (raw.type === "result" && raw.subtype === "success") {
-                    doneSent = true;
-                  }
-                  const cleaned = cleanEvent(raw);
-                  if (cleaned) {
-                    sendSSE("message", cleaned);
-                  }
-                } catch {
-                  console.warn(`${tag} unparseable lineBuf: ${lineBuf.slice(0, 200)}`);
-                }
-              }
-              if (code !== 0) {
-                const stderr = Buffer.concat(stderrChunks).toString("utf-8");
-                sendSSE("error", { error: stderr || `Process exited with code ${code}` });
-              } else if (!doneSent) {
-                sendSSE("error", { error: "CLI exited without a result event" });
-              }
-              cleanup(`exit ${code}`);
-            });
+            // Always try --resume first to handle the case where a previous
+            // attempt created the session but the client never got confirmation
+            startChild(isNew ? "resume" : "resume");
 
             return;
           }

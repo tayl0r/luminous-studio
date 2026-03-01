@@ -164,7 +164,9 @@ export interface AiMessageResponse { response: string }
 
 export interface AiStreamCallbacks {
   onChunk: (text: string) => void;
+  onThinking?: (text: string) => void;
   onTool?: (tool: { name: string; input: Record<string, unknown> }) => void;
+  onToolInput?: (json: string) => void;
   onToolResult?: (result: { content: string; is_error: boolean }) => void;
   onPrompt?: (text: string) => void;
 }
@@ -191,6 +193,9 @@ export async function sendAiMessageStreaming(
   let buf = "";
   let result: AiMessageResponse | null = null;
   let streamError: string | null = null;
+  let accumulatedText = "";
+  let accumulatedThinking = "";
+  let accumulatedToolInput = "";
   const sentToolIds = new Set<string>();
 
   for (;;) {
@@ -216,14 +221,42 @@ export async function sendAiMessageStreaming(
         if (event === "prompt") {
           callbacks.onPrompt?.(parsed.text);
         } else if (event === "message") {
-          // Raw NDJSON event from Claude CLI — extract fields the UI cares about
           const evt = parsed;
-          if (evt.type === "assistant") {
+
+          // stream_event: raw API deltas (--verbose mode)
+          if (evt.type === "stream_event" && evt.event) {
+            const inner = evt.event;
+            if (inner.type === "content_block_delta") {
+              if (inner.delta?.type === "text_delta" && inner.delta.text) {
+                accumulatedText += inner.delta.text;
+                callbacks.onChunk(accumulatedText);
+              } else if (inner.delta?.type === "thinking_delta" && inner.delta.thinking) {
+                accumulatedThinking += inner.delta.thinking;
+                callbacks.onThinking?.(accumulatedThinking);
+              } else if (inner.delta?.type === "input_json_delta" && inner.delta.partial_json) {
+                accumulatedToolInput += inner.delta.partial_json;
+                callbacks.onToolInput?.(accumulatedToolInput);
+              }
+            } else if (inner.type === "content_block_start") {
+              if (inner.content_block?.type === "tool_use" && inner.content_block.id) {
+                const id = inner.content_block.id as string;
+                if (!sentToolIds.has(id)) {
+                  sentToolIds.add(id);
+                  accumulatedToolInput = "";
+                  callbacks.onTool?.({ name: inner.content_block.name, input: {} });
+                }
+              } else if (inner.content_block?.type === "thinking") {
+                accumulatedThinking = "";
+              }
+            }
+          // assistant: accumulated partial messages (--include-partial-messages)
+          } else if (evt.type === "assistant") {
             const content = evt.message?.content;
             if (Array.isArray(content)) {
               const textPart = content.filter((c: { type: string }) => c.type === "text").pop();
               if (textPart) {
-                callbacks.onChunk(textPart.text);
+                accumulatedText = textPart.text;
+                callbacks.onChunk(accumulatedText);
               }
               for (const c of content) {
                 if (c.type === "tool_use" && c.id && !sentToolIds.has(c.id)) {
