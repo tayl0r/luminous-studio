@@ -13,6 +13,7 @@ import { bake } from "../persistence/BakingPipeline";
 import type { ToolMode } from "../store/EditorStore";
 import type { CameraPreset } from "../scene/EditorCamera";
 import { DEFAULT_RENDER_CONFIG } from "../persistence/RenderConfigSerializer";
+import { AiModelerConsole } from "./AiModelerConsole";
 
 // ─── Viewport panel — hosts the Three.js renderer canvas ─────────────────────
 
@@ -32,6 +33,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
   const bloomPassRef = useRef<UnrealBloomPass | null>(null);
   const storeRef = useRef(store);
   const [activeTab, setActiveTab] = useState<ViewportTab>("scene");
+  const [aiExpanded, setAiExpanded] = useState(true);
 
   useEffect(() => {
     const name = store.currentPrefabName;
@@ -442,7 +444,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
   };
 
   return (
-    <div className="viewport-panel">
+    <div className={`viewport-panel ${aiExpanded ? "ai-expanded" : ""}`}>
       <div className="viewport-tabs">
         <button
           className={`viewport-tab ${activeTab === "scene" ? "viewport-tab-active" : ""}`}
@@ -534,6 +536,11 @@ export function ViewportPanel(props: IDockviewPanelProps) {
         <div className="viewport-saving-overlay">
           <span className="bake-spinner" /> Saving...
         </div>
+      )}
+
+      {/* ── AI Modeler Console ──────────────────────────────────────── */}
+      {activeTab === "scene" && (
+        <AiModelerConsole expanded={aiExpanded} onToggle={() => setAiExpanded(!aiExpanded)} />
       )}
 
       {/* ── Camera preset buttons (grid layout) ─────────────────────── */}

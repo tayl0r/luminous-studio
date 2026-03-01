@@ -157,3 +157,89 @@ export async function bakePrefab(name: string, glb: ArrayBuffer): Promise<OkResp
   await assertOk(res);
   return res.json() as Promise<OkResponse>;
 }
+
+// ─── AI Modeler ───
+
+export interface AiMessageResponse { response: string }
+
+export interface AiStreamCallbacks {
+  onChunk: (text: string) => void;
+  onTool?: (tool: { name: string; input: Record<string, unknown> }) => void;
+  onToolResult?: (result: { content: string; is_error: boolean }) => void;
+}
+
+/** Send a message to the Claude CLI backend via SSE streaming. */
+export async function sendAiMessageStreaming(
+  sessionId: string,
+  message: string,
+  isNew: boolean,
+  callbacks: AiStreamCallbacks,
+  signal?: AbortSignal,
+): Promise<AiMessageResponse> {
+  const res = await fetch("/api/ai/message", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId, message, isNew }),
+    signal,
+  });
+  await assertOk(res);
+
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let result: AiMessageResponse | null = null;
+  let streamError: string | null = null;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+
+    // Split on double-newline (SSE block separator)
+    const blocks = buf.split("\n\n");
+    buf = blocks.pop()!;
+
+    for (const block of blocks) {
+      if (!block.trim()) continue;
+      let event = "";
+      let data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event: ")) event = line.slice(7);
+        else if (line.startsWith("data: ")) data = line.slice(6);
+      }
+      if (!event || !data) continue;
+      try {
+        const parsed = JSON.parse(data);
+        if (event === "chunk") {
+          callbacks.onChunk(parsed.text);
+        } else if (event === "tool") {
+          callbacks.onTool?.(parsed);
+        } else if (event === "tool_result") {
+          callbacks.onToolResult?.(parsed);
+        } else if (event === "done") {
+          result = { response: parsed.response };
+        } else if (event === "error") {
+          streamError = parsed.error;
+        }
+      } catch { /* skip malformed SSE data */ }
+    }
+  }
+
+  if (streamError) {
+    throw new Error(streamError);
+  }
+  return result ?? { response: "" };
+}
+
+/** Extract a meaningful error message, preferring the server-provided detail. */
+export function getErrorMessage(err: unknown): string {
+  if (
+    err instanceof ApiError &&
+    typeof err.body === "object" &&
+    err.body !== null &&
+    "error" in err.body
+  ) {
+    return (err.body as { error: string }).error;
+  }
+  return err instanceof Error ? err.message : String(err);
+}

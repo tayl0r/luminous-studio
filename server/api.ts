@@ -1,6 +1,7 @@
 import { Plugin } from "vite";
 import { access, constants, mkdir, readdir, readFile, writeFile, rename, unlink } from "fs/promises";
 import { join, resolve } from "path";
+import { spawn } from "child_process";
 import type { IncomingMessage, ServerResponse } from "http";
 
 const TYPE_DIRS: Record<string, string> = {
@@ -75,6 +76,9 @@ async function fileExists(path: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Track in-flight AI requests per session to prevent concurrent calls. */
+const aiInflight = new Set<string>();
 
 export function apiPlugin(config?: ApiPluginConfig): Plugin {
   const dirs = config?.typeDirs ?? TYPE_DIRS;
@@ -250,6 +254,160 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
             const glbPath = join(BAKED_DIR, `${name}.glb`);
             await writeFile(glbPath, body);
             return json(res, 200, { ok: true });
+          }
+
+          // POST /api/ai/message — send a message to Claude CLI (SSE streaming)
+          if (pathname === "/api/ai/message" && method === "POST") {
+            const body = await parseJsonBody(req) as {
+              sessionId?: string;
+              message?: string;
+              isNew?: boolean;
+            } | null;
+            if (!body || typeof body !== "object") {
+              return json(res, 400, { error: "Invalid JSON body" });
+            }
+            const { sessionId, message, isNew } = body;
+            if (
+              !sessionId ||
+              typeof sessionId !== "string" ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)
+            ) {
+              return json(res, 400, { error: "Invalid or missing 'sessionId' (UUID)" });
+            }
+            if (!message || typeof message !== "string") {
+              return json(res, 400, { error: "Invalid or missing 'message'" });
+            }
+            if (aiInflight.has(sessionId)) {
+              return json(res, 409, { error: "A request is already in-flight for this session" });
+            }
+
+            aiInflight.add(sessionId);
+
+            // SSE headers
+            res.writeHead(200, {
+              "Content-Type": "text/event-stream",
+              "Cache-Control": "no-cache",
+              "Connection": "keep-alive",
+            });
+
+            const sendSSE = (event: string, data: unknown) => {
+              res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+            };
+
+            const args = ["-p", "--verbose", "--output-format", "stream-json", "--include-partial-messages"];
+            if (isNew) {
+              args.push("--session-id", sessionId);
+            } else {
+              args.push("--resume", sessionId);
+            }
+
+            let settled = false;
+            const child = spawn("claude", args, { stdio: ["pipe", "pipe", "pipe"] });
+
+            const timeout = setTimeout(() => {
+              if (!settled) {
+                sendSSE("error", { error: "Request timed out after 180 seconds" });
+                child.kill();
+              }
+            }, 180_000);
+
+            req.on("close", () => {
+              if (!settled) {
+                child.kill();
+              }
+            });
+
+            child.stdin.write(message);
+            child.stdin.end();
+
+            child.stdin.on("error", () => { /* swallow EPIPE */ });
+
+            let lineBuf = "";
+            let doneSent = false;
+            const sentToolIds = new Set<string>();
+            const stderrChunks: Buffer[] = [];
+
+            child.stdout.on("data", (chunk: Buffer) => {
+              lineBuf += chunk.toString("utf-8");
+              const lines = lineBuf.split("\n");
+              lineBuf = lines.pop()!;
+              for (const line of lines) {
+                if (!line.trim()) continue;
+                try {
+                  const evt = JSON.parse(line);
+                  if (evt.type === "assistant") {
+                    const content = evt.message?.content;
+                    if (!Array.isArray(content)) continue;
+                    // Send latest text content
+                    const textPart = content.filter((c: { type: string }) => c.type === "text").pop();
+                    if (textPart) {
+                      sendSSE("chunk", { text: textPart.text });
+                    }
+                    // Send tool_use content (deduplicate by ID across partial messages)
+                    for (const c of content) {
+                      if (c.type === "tool_use" && c.id && !sentToolIds.has(c.id)) {
+                        sentToolIds.add(c.id);
+                        sendSSE("tool", { name: c.name, input: c.input });
+                      }
+                    }
+                  } else if (evt.type === "user") {
+                    const content = evt.message?.content;
+                    if (!Array.isArray(content)) continue;
+                    for (const c of content) {
+                      if (c.type === "tool_result") {
+                        sendSSE("tool_result", { content: c.content ?? "", is_error: !!c.is_error });
+                      }
+                    }
+                  } else if (evt.type === "result" && evt.subtype === "success") {
+                    doneSent = true;
+                    sendSSE("done", { response: evt.result ?? "" });
+                  }
+                  // Skip system, rate_limit_event, etc.
+                } catch { /* skip malformed lines */ }
+              }
+            });
+
+            child.stderr.on("data", (chunk: Buffer) => stderrChunks.push(chunk));
+
+            const cleanup = () => {
+              aiInflight.delete(sessionId);
+              clearTimeout(timeout);
+              res.end();
+            };
+
+            child.on("error", (err: NodeJS.ErrnoException) => {
+              if (settled) return;
+              settled = true;
+              const msg = err.code === "ENOENT"
+                ? "Claude CLI not found on PATH"
+                : err.message;
+              sendSSE("error", { error: msg });
+              cleanup();
+            });
+
+            child.on("close", (code) => {
+              if (settled) return;
+              settled = true;
+              // Flush remaining buffer
+              if (lineBuf.trim()) {
+                try {
+                  const evt = JSON.parse(lineBuf);
+                  if (evt.type === "result" && evt.subtype === "success") {
+                    doneSent = true;
+                    sendSSE("done", { response: evt.result ?? "" });
+                  }
+                } catch { /* ignore */ }
+              }
+              if (code !== 0) {
+                const stderr = Buffer.concat(stderrChunks).toString("utf-8");
+                sendSSE("error", { error: stderr || `Process exited with code ${code}` });
+              } else if (!doneSent) {
+                sendSSE("done", { response: "" });
+              }
+              cleanup();
+            });
+
+            return;
           }
 
           // Not an API route — pass through to Vite
