@@ -191,6 +191,7 @@ export async function sendAiMessageStreaming(
   let buf = "";
   let result: AiMessageResponse | null = null;
   let streamError: string | null = null;
+  const sentToolIds = new Set<string>();
 
   for (;;) {
     const { done, value } = await reader.read();
@@ -214,14 +215,35 @@ export async function sendAiMessageStreaming(
         const parsed = JSON.parse(data);
         if (event === "prompt") {
           callbacks.onPrompt?.(parsed.text);
-        } else if (event === "chunk") {
-          callbacks.onChunk(parsed.text);
-        } else if (event === "tool") {
-          callbacks.onTool?.(parsed);
-        } else if (event === "tool_result") {
-          callbacks.onToolResult?.(parsed);
-        } else if (event === "done") {
-          result = { response: parsed.response };
+        } else if (event === "message") {
+          // Raw NDJSON event from Claude CLI — extract fields the UI cares about
+          const evt = parsed;
+          if (evt.type === "assistant") {
+            const content = evt.message?.content;
+            if (Array.isArray(content)) {
+              const textPart = content.filter((c: { type: string }) => c.type === "text").pop();
+              if (textPart) {
+                callbacks.onChunk(textPart.text);
+              }
+              for (const c of content) {
+                if (c.type === "tool_use" && c.id && !sentToolIds.has(c.id)) {
+                  sentToolIds.add(c.id);
+                  callbacks.onTool?.({ name: c.name, input: c.input });
+                }
+              }
+            }
+          } else if (evt.type === "user") {
+            const content = evt.message?.content;
+            if (Array.isArray(content)) {
+              for (const c of content) {
+                if (c.type === "tool_result") {
+                  callbacks.onToolResult?.({ content: c.content ?? "", is_error: !!c.is_error });
+                }
+              }
+            }
+          } else if (evt.type === "result" && evt.subtype === "success") {
+            result = { response: evt.result ?? "" };
+          }
         } else if (event === "error") {
           streamError = parsed.error;
         }

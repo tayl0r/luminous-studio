@@ -1,0 +1,6 @@
+{
+  "bloomStrength": 0.5,
+  "bloomRadius": 0,
+  "bloomThreshold": 0.4,
+  "fogDensity": 0.015
+}

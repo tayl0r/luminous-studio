@@ -80,6 +80,103 @@ async function fileExists(path: string): Promise<boolean> {
 /** Track in-flight AI requests per session to prevent concurrent calls. */
 const aiInflight = new Set<string>();
 
+// ─── NDJSON event filtering for AI Modeler ───
+
+/** Events dropped entirely — never forwarded to the client. */
+const IGNORED_EVENTS: Record<string, Set<string> | true> = {
+  "content_block_delta": true,
+  "rate_limit_event": true,
+  "system": new Set(["hook_started", "hook_response", "init"]),
+};
+
+function isIgnoredEvent(evt: { type?: string; subtype?: string }): boolean {
+  const rule = IGNORED_EVENTS[evt.type ?? ""];
+  if (!rule) return false;
+  if (rule === true) return true;
+  return rule.has(evt.subtype ?? "");
+}
+
+/** Keys stripped recursively from all objects. */
+const GLOBALLY_STRIPPED_KEYS = new Set([
+  "tool_use_id", "usage", "modelUsage", "total_cost_usd",
+  "fast_mode_state", "noOutputExpected",
+]);
+
+/** Top-level keys removed from all events. */
+const GLOBAL_TOP_DENY = new Set(["session_id", "uuid"]);
+
+/** Top-level keys removed from assistant events only. */
+const ASSISTANT_TOP_DENY = new Set(["type"]);
+
+/** Keys removed from message sub-object on assistant events. */
+const MESSAGE_DENY = new Set(["model", "id", "type", "usage"]);
+
+/** Keys removed from message.content[] blocks. */
+const CONTENT_BLOCK_DENY = new Set(["signature"]);
+
+/** Recursively strip denied keys and null/empty values. */
+function stripKeys(obj: unknown, denyKeys: Set<string>): unknown {
+  if (Array.isArray(obj)) {
+    const arr = obj.map((item) => stripKeys(item, denyKeys)).filter((v) => v !== undefined);
+    return arr.length > 0 ? arr : undefined;
+  }
+  if (obj !== null && typeof obj === "object") {
+    const out: Record<string, unknown> = {};
+    let hasKeys = false;
+    for (const [k, v] of Object.entries(obj)) {
+      if (denyKeys.has(k) || GLOBALLY_STRIPPED_KEYS.has(k)) continue;
+      if (v === null || v === "") continue;
+      const cleaned = stripKeys(v, denyKeys);
+      if (cleaned === undefined) continue;
+      out[k] = cleaned;
+      hasKeys = true;
+    }
+    return hasKeys ? out : undefined;
+  }
+  return obj;
+}
+
+/** Clean an NDJSON event before forwarding to the client. */
+function cleanEvent(raw: Record<string, unknown>): Record<string, unknown> | null {
+  if (isIgnoredEvent(raw as { type?: string; subtype?: string })) return null;
+
+  // Top-level deny
+  const evt: Record<string, unknown> = {};
+  const isAssistant = raw.type === "assistant";
+  const topDeny = isAssistant ? ASSISTANT_TOP_DENY : new Set<string>();
+  for (const [k, v] of Object.entries(raw)) {
+    if (GLOBAL_TOP_DENY.has(k) || topDeny.has(k)) continue;
+    evt[k] = v;
+  }
+
+  // Clean message sub-object for assistant events
+  if (isAssistant && evt.message && typeof evt.message === "object") {
+    const msg = evt.message as Record<string, unknown>;
+    const cleanedMsg: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(msg)) {
+      if (MESSAGE_DENY.has(k)) continue;
+      cleanedMsg[k] = v;
+    }
+    // Clean content blocks
+    if (Array.isArray(cleanedMsg.content)) {
+      cleanedMsg.content = cleanedMsg.content.map((block: Record<string, unknown>) => {
+        if (typeof block !== "object" || block === null) return block;
+        const cleanedBlock: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(block)) {
+          if (CONTENT_BLOCK_DENY.has(k)) continue;
+          cleanedBlock[k] = v;
+        }
+        return cleanedBlock;
+      });
+    }
+    evt.message = cleanedMsg;
+  }
+
+  // Recursive strip of globally denied keys + nulls/empties
+  const result = stripKeys(evt, new Set()) as Record<string, unknown> | undefined;
+  return result ?? null;
+}
+
 /** Build the system prompt for the AI Modeler, given a prefab name and its JSON content. */
 function buildAiSystemPrompt(prefabName: string, prefabJson: string): string {
   return `You are an AI modeler for a low-poly 3D editor. \
@@ -445,27 +542,11 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
               "Connection": "keep-alive",
             });
 
+            /** Write an SSE event to the client and log it. */
             const sendSSE = (event: string, data: unknown) => {
-              if (event === "chunk") {
-                const text = (data as { text: string }).text;
-                console.log(`${tag} → chunk (${text.length} chars)`);
-              } else if (event === "tool") {
-                const t = data as { name: string };
-                console.log(`${tag} → tool: ${t.name}`);
-              } else if (event === "tool_result") {
-                const r = data as { is_error: boolean };
-                console.log(`${tag} → tool_result (is_error=${r.is_error})`);
-              } else if (event === "done") {
-                const d = data as { response: string };
-                console.log(`${tag} → done (${d.response.length} chars)`);
-              } else if (event === "prompt") {
-                const p = data as { text: string };
-                console.log(`${tag} → prompt (${p.text.length} chars)`);
-              } else if (event === "error") {
-                console.error(`${tag} → error:`, (data as { error: string }).error);
-              } else {
-                console.log(`${tag} → unknown event: ${event}`);
-              }
+              console.log(`${tag} → ${event}`, event === "message"
+                ? `type=${(data as { type?: string }).type}`
+                : "");
               res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
             };
 
@@ -481,6 +562,7 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
               args.push("--resume", sessionId);
             }
 
+            console.log(`${tag} spawning: claude ${args.join(" ")}`);
             let settled = false;
             const child = spawn("claude", args, { stdio: ["pipe", "pipe", "pipe"] });
 
@@ -493,6 +575,7 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
 
             req.on("close", () => {
               if (!settled) {
+                console.log(`${tag} client disconnected, killing child`);
                 child.kill();
               }
             });
@@ -504,7 +587,6 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
 
             let lineBuf = "";
             let doneSent = false;
-            const sentToolIds = new Set<string>();
             const stderrChunks: Buffer[] = [];
 
             child.stdout.on("data", (chunk: Buffer) => {
@@ -514,40 +596,25 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
               for (const line of lines) {
                 if (!line.trim()) continue;
                 try {
-                  const evt = JSON.parse(line);
-                  if (evt.type === "assistant") {
-                    const content = evt.message?.content;
-                    if (!Array.isArray(content)) continue;
-                    // Send latest text content
-                    const textPart = content.filter((c: { type: string }) => c.type === "text").pop();
-                    if (textPart) {
-                      sendSSE("chunk", { text: textPart.text });
-                    }
-                    // Send tool_use content (deduplicate by ID across partial messages)
-                    for (const c of content) {
-                      if (c.type === "tool_use" && c.id && !sentToolIds.has(c.id)) {
-                        sentToolIds.add(c.id);
-                        sendSSE("tool", { name: c.name, input: c.input });
-                      }
-                    }
-                  } else if (evt.type === "user") {
-                    const content = evt.message?.content;
-                    if (!Array.isArray(content)) continue;
-                    for (const c of content) {
-                      if (c.type === "tool_result") {
-                        sendSSE("tool_result", { content: c.content ?? "", is_error: !!c.is_error });
-                      }
-                    }
-                  } else if (evt.type === "result" && evt.subtype === "success") {
+                  const raw = JSON.parse(line);
+                  // Track done state before filtering
+                  if (raw.type === "result" && raw.subtype === "success") {
                     doneSent = true;
-                    sendSSE("done", { response: evt.result ?? "" });
                   }
-                  // Skip system, rate_limit_event, etc.
-                } catch { /* skip malformed lines */ }
+                  const cleaned = cleanEvent(raw);
+                  if (cleaned) {
+                    sendSSE("message", cleaned);
+                  }
+                } catch {
+                  console.warn(`${tag} malformed NDJSON line: ${line.slice(0, 200)}`);
+                }
               }
             });
 
-            child.stderr.on("data", (chunk: Buffer) => stderrChunks.push(chunk));
+            child.stderr.on("data", (chunk: Buffer) => {
+              stderrChunks.push(chunk);
+              console.warn(`${tag} stderr: ${chunk.toString("utf-8").trimEnd()}`);
+            });
 
             const cleanup = (reason: string) => {
               console.log(`${tag} cleanup (${reason})`);
@@ -569,21 +636,27 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
             child.on("close", (code) => {
               if (settled) return;
               settled = true;
+              console.log(`${tag} process closed with code ${code}`);
               // Flush remaining buffer
               if (lineBuf.trim()) {
                 try {
-                  const evt = JSON.parse(lineBuf);
-                  if (evt.type === "result" && evt.subtype === "success") {
+                  const raw = JSON.parse(lineBuf);
+                  if (raw.type === "result" && raw.subtype === "success") {
                     doneSent = true;
-                    sendSSE("done", { response: evt.result ?? "" });
                   }
-                } catch { /* ignore */ }
+                  const cleaned = cleanEvent(raw);
+                  if (cleaned) {
+                    sendSSE("message", cleaned);
+                  }
+                } catch {
+                  console.warn(`${tag} unparseable lineBuf: ${lineBuf.slice(0, 200)}`);
+                }
               }
               if (code !== 0) {
                 const stderr = Buffer.concat(stderrChunks).toString("utf-8");
                 sendSSE("error", { error: stderr || `Process exited with code ${code}` });
               } else if (!doneSent) {
-                sendSSE("done", { response: "" });
+                sendSSE("error", { error: "CLI exited without a result event" });
               }
               cleanup(`exit ${code}`);
             });
