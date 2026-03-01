@@ -7,6 +7,12 @@ import {
   renamePrefab,
   deletePrefab,
   bakePrefab,
+  listObjects,
+  loadObject,
+  saveObject,
+  renameObject,
+  duplicateObject,
+  deleteObject,
   ApiError,
 } from "../ApiClient";
 
@@ -52,15 +58,124 @@ function errorResponse(status: number, statusText: string, body: unknown): Respo
 
 describe("ApiClient", () => {
   // -------------------------------------------------------------------------
-  // listPrefabs
+  // Generic: listObjects
+  // -------------------------------------------------------------------------
+  describe("listObjects()", () => {
+    it("fetches GET /api/objects with type filter", async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ objects: [{ name: "a", type: "prefab" }] }),
+      );
+
+      const result = await listObjects("prefab");
+      expect(result).toEqual({ objects: [{ name: "a", type: "prefab" }] });
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects?type=prefab");
+    });
+
+    it("fetches GET /api/objects without filter when no type given", async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ objects: [{ name: "a", type: "prefab" }, { name: "b", type: "render-config" }] }),
+      );
+
+      const result = await listObjects();
+      expect(result.objects).toHaveLength(2);
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects");
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Generic: loadObject
+  // -------------------------------------------------------------------------
+  describe("loadObject()", () => {
+    it("fetches GET /api/objects/:name?type= with encoded name", async () => {
+      const data = { root: true };
+      mockFetch.mockResolvedValueOnce(okResponse(data));
+
+      const result = await loadObject("prefab", "my hero");
+      expect(result).toEqual(data);
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/my%20hero?type=prefab");
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Generic: saveObject
+  // -------------------------------------------------------------------------
+  describe("saveObject()", () => {
+    it("sends POST /api/objects/save with type, name, and data", async () => {
+      mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
+
+      const result = await saveObject("render-config", "sunset", { bloom: 1.5 });
+      expect(result).toEqual({ ok: true });
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "render-config", name: "sunset", data: { bloom: 1.5 } }),
+      });
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Generic: renameObject
+  // -------------------------------------------------------------------------
+  describe("renameObject()", () => {
+    it("sends POST /api/objects/rename with type, oldName, newName", async () => {
+      mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
+
+      const result = await renameObject("prefab", "old", "new");
+      expect(result).toEqual({ ok: true });
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/rename", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "prefab", oldName: "old", newName: "new" }),
+      });
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Generic: duplicateObject
+  // -------------------------------------------------------------------------
+  describe("duplicateObject()", () => {
+    it("sends POST /api/objects/duplicate with type, source, target", async () => {
+      mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
+
+      const result = await duplicateObject("prefab", "src", "dst");
+      expect(result).toEqual({ ok: true });
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/duplicate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "prefab", source: "src", target: "dst" }),
+      });
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Generic: deleteObject
+  // -------------------------------------------------------------------------
+  describe("deleteObject()", () => {
+    it("sends POST /api/objects/delete with type and name", async () => {
+      mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
+
+      const result = await deleteObject("prefab", "doomed");
+      expect(result).toEqual({ ok: true });
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "prefab", name: "doomed" }),
+      });
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Prefab wrappers: listPrefabs
   // -------------------------------------------------------------------------
   describe("listPrefabs()", () => {
-    it("fetches GET /api/prefabs and returns prefab list", async () => {
-      mockFetch.mockResolvedValueOnce(okResponse({ prefabs: ["a", "b"] }));
+    it("fetches GET /api/objects?type=prefab and returns prefab names", async () => {
+      mockFetch.mockResolvedValueOnce(
+        okResponse({ objects: [{ name: "a", type: "prefab" }, { name: "b", type: "prefab" }] }),
+      );
 
       const result = await listPrefabs();
       expect(result).toEqual({ prefabs: ["a", "b"] });
-      expect(mockFetch).toHaveBeenCalledWith("/api/prefabs");
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects?type=prefab");
     });
 
     it("throws ApiError on non-2xx response", async () => {
@@ -87,16 +202,16 @@ describe("ApiClient", () => {
   });
 
   // -------------------------------------------------------------------------
-  // loadPrefab
+  // Prefab wrappers: loadPrefab
   // -------------------------------------------------------------------------
   describe("loadPrefab()", () => {
-    it("fetches GET /api/prefabs/:name with encoded name", async () => {
+    it("fetches GET /api/objects/:name?type=prefab with encoded name", async () => {
       const data = { root: true, children: [] };
       mockFetch.mockResolvedValueOnce(okResponse(data));
 
       const result = await loadPrefab("my prefab");
       expect(result).toEqual(data);
-      expect(mockFetch).toHaveBeenCalledWith("/api/prefabs/my%20prefab");
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/my%20prefab?type=prefab");
     });
 
     it("throws ApiError for 404", async () => {
@@ -115,69 +230,69 @@ describe("ApiClient", () => {
   });
 
   // -------------------------------------------------------------------------
-  // savePrefab
+  // Prefab wrappers: savePrefab
   // -------------------------------------------------------------------------
   describe("savePrefab()", () => {
-    it("sends POST /api/save with name and data", async () => {
+    it("sends POST /api/objects/save with type=prefab, name, and data", async () => {
       mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
 
       const result = await savePrefab("test", { root: true });
       expect(result).toEqual({ ok: true });
-      expect(mockFetch).toHaveBeenCalledWith("/api/save", {
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "test", data: { root: true } }),
+        body: JSON.stringify({ type: "prefab", name: "test", data: { root: true } }),
       });
     });
   });
 
   // -------------------------------------------------------------------------
-  // duplicatePrefab
+  // Prefab wrappers: duplicatePrefab
   // -------------------------------------------------------------------------
   describe("duplicatePrefab()", () => {
-    it("sends POST /api/duplicate with source and target", async () => {
+    it("sends POST /api/objects/duplicate with type=prefab, source, target", async () => {
       mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
 
       const result = await duplicatePrefab("src", "dst");
       expect(result).toEqual({ ok: true });
-      expect(mockFetch).toHaveBeenCalledWith("/api/duplicate", {
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/duplicate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source: "src", target: "dst" }),
+        body: JSON.stringify({ type: "prefab", source: "src", target: "dst" }),
       });
     });
   });
 
   // -------------------------------------------------------------------------
-  // renamePrefab
+  // Prefab wrappers: renamePrefab
   // -------------------------------------------------------------------------
   describe("renamePrefab()", () => {
-    it("sends POST /api/rename with oldName and newName", async () => {
+    it("sends POST /api/objects/rename with type=prefab, oldName, newName", async () => {
       mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
 
       const result = await renamePrefab("old", "new");
       expect(result).toEqual({ ok: true });
-      expect(mockFetch).toHaveBeenCalledWith("/api/rename", {
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/rename", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ oldName: "old", newName: "new" }),
+        body: JSON.stringify({ type: "prefab", oldName: "old", newName: "new" }),
       });
     });
   });
 
   // -------------------------------------------------------------------------
-  // deletePrefab
+  // Prefab wrappers: deletePrefab
   // -------------------------------------------------------------------------
   describe("deletePrefab()", () => {
-    it("sends DELETE /api/delete with name", async () => {
+    it("sends POST /api/objects/delete with type=prefab and name", async () => {
       mockFetch.mockResolvedValueOnce(okResponse({ ok: true }));
 
       const result = await deletePrefab("doomed");
       expect(result).toEqual({ ok: true });
-      expect(mockFetch).toHaveBeenCalledWith("/api/delete", {
-        method: "DELETE",
+      expect(mockFetch).toHaveBeenCalledWith("/api/objects/delete", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "doomed" }),
+        body: JSON.stringify({ type: "prefab", name: "doomed" }),
       });
     });
   });

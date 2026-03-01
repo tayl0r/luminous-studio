@@ -16,6 +16,7 @@ import { apiPlugin } from "../api";
  */
 
 let PREFABS_DIR: string;
+let RENDER_CONFIGS_DIR: string;
 let BAKED_DIR: string;
 let tmpRoot: string;
 
@@ -72,7 +73,13 @@ type MiddlewareFn = (req: IncomingMessage, res: ServerResponse, next: () => void
 
 /** Extract the middleware from the plugin configured with temp dirs. */
 async function getMiddleware(): Promise<MiddlewareFn> {
-  const plugin = apiPlugin({ prefabsDir: PREFABS_DIR, bakedDir: BAKED_DIR });
+  const plugin = apiPlugin({
+    typeDirs: {
+      prefab: PREFABS_DIR,
+      "render-config": RENDER_CONFIGS_DIR,
+    },
+    bakedDir: BAKED_DIR,
+  });
   let middleware: MiddlewareFn | null = null;
 
   // Simulate the configureServer call
@@ -121,8 +128,9 @@ describe("API Plugin", () => {
     // Create a fresh temp directory for each test
     tmpRoot = await mkdtemp(join(tmpdir(), "vs3d-api-test-"));
     PREFABS_DIR = join(tmpRoot, "prefabs");
+    RENDER_CONFIGS_DIR = join(tmpRoot, "render-configs");
     BAKED_DIR = join(tmpRoot, "prefabs", "baked");
-    // getMiddleware calls configureServer which creates the dirs via ensureDirs
+    // getMiddleware calls configureServer which creates the dirs via mkdir
     mw = await getMiddleware();
   });
 
@@ -134,62 +142,51 @@ describe("API Plugin", () => {
   });
 
   // -------------------------------------------------------------------------
-  // GET /api/prefabs
+  // GET /api/objects — list
   // -------------------------------------------------------------------------
-  describe("GET /api/prefabs", () => {
-    it("returns empty list when no prefabs exist", async () => {
-      const req = mockReq("GET", "/api/prefabs");
+  describe("GET /api/objects", () => {
+    it("returns empty list when no objects exist", async () => {
+      const req = mockReq("GET", "/api/objects?type=prefab");
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
       expect(res._status).toBe(200);
-      expect(parseBody(res)).toEqual({ prefabs: [] });
+      expect(parseBody(res)).toEqual({ objects: [] });
     });
 
-    it("returns saved prefab names without extensions", async () => {
+    it("returns saved object names with type when filtered", async () => {
       await writeFile(join(PREFABS_DIR, "alpha.json"), "{}");
       await writeFile(join(PREFABS_DIR, "beta.json"), "{}");
       // Non-json files should be excluded
       await writeFile(join(PREFABS_DIR, "readme.txt"), "hello");
 
-      const req = mockReq("GET", "/api/prefabs");
+      const req = mockReq("GET", "/api/objects?type=prefab");
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
       expect(res._status).toBe(200);
-      const data = parseBody(res) as { prefabs: string[] };
-      expect(data.prefabs).toContain("alpha");
-      expect(data.prefabs).toContain("beta");
-      expect(data.prefabs).not.toContain("readme");
+      const data = parseBody(res) as { objects: { name: string; type: string }[] };
+      expect(data.objects).toContainEqual({ name: "alpha", type: "prefab" });
+      expect(data.objects).toContainEqual({ name: "beta", type: "prefab" });
+      expect(data.objects.map((o) => o.name)).not.toContain("readme");
     });
-  });
 
-  // -------------------------------------------------------------------------
-  // GET /api/prefabs/:name
-  // -------------------------------------------------------------------------
-  describe("GET /api/prefabs/:name", () => {
-    it("returns prefab JSON content", async () => {
-      const data = { root: true, children: [] };
-      await writeFile(join(PREFABS_DIR, "hero.json"), JSON.stringify(data));
+    it("returns objects across all types when no type filter", async () => {
+      await writeFile(join(PREFABS_DIR, "hero.json"), "{}");
+      await writeFile(join(RENDER_CONFIGS_DIR, "default.json"), "{}");
 
-      const req = mockReq("GET", "/api/prefabs/hero");
+      const req = mockReq("GET", "/api/objects");
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
       expect(res._status).toBe(200);
-      expect(parseBody(res)).toEqual(data);
+      const data = parseBody(res) as { objects: { name: string; type: string }[] };
+      expect(data.objects).toContainEqual({ name: "hero", type: "prefab" });
+      expect(data.objects).toContainEqual({ name: "default", type: "render-config" });
     });
 
-    it("returns 404 for missing prefab", async () => {
-      const req = mockReq("GET", "/api/prefabs/nonexistent");
-      const res = mockRes();
-      await callMiddleware(mw, req, res);
-
-      expect(res._status).toBe(404);
-    });
-
-    it("returns 400 for path-traversal attempt", async () => {
-      const req = mockReq("GET", "/api/prefabs/..%2F..%2Fetc%2Fpasswd");
+    it("returns 400 for invalid type", async () => {
+      const req = mockReq("GET", "/api/objects?type=bogus");
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -198,12 +195,53 @@ describe("API Plugin", () => {
   });
 
   // -------------------------------------------------------------------------
-  // POST /api/save
+  // GET /api/objects/:name?type=
   // -------------------------------------------------------------------------
-  describe("POST /api/save", () => {
+  describe("GET /api/objects/:name", () => {
+    it("returns object JSON content", async () => {
+      const data = { root: true, children: [] };
+      await writeFile(join(PREFABS_DIR, "hero.json"), JSON.stringify(data));
+
+      const req = mockReq("GET", "/api/objects/hero?type=prefab");
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(200);
+      expect(parseBody(res)).toEqual(data);
+    });
+
+    it("returns 404 for missing object", async () => {
+      const req = mockReq("GET", "/api/objects/nonexistent?type=prefab");
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(404);
+    });
+
+    it("returns 400 for missing type parameter", async () => {
+      const req = mockReq("GET", "/api/objects/something");
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(400);
+    });
+
+    it("returns 400 for path-traversal attempt", async () => {
+      const req = mockReq("GET", "/api/objects/..%2F..%2Fetc%2Fpasswd?type=prefab");
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(400);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // POST /api/objects/save
+  // -------------------------------------------------------------------------
+  describe("POST /api/objects/save", () => {
     it("creates a JSON file on disk", async () => {
-      const body = JSON.stringify({ name: "test", data: { root: true } });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", name: "test", data: { root: true } });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -215,9 +253,20 @@ describe("API Plugin", () => {
       expect(JSON.parse(content)).toEqual({ root: true });
     });
 
+    it("saves a render-config object", async () => {
+      const body = JSON.stringify({ type: "render-config", name: "sunset", data: { bloom: 1.5 } });
+      const req = mockReq("POST", "/api/objects/save", body);
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(200);
+      const content = await readFile(join(RENDER_CONFIGS_DIR, "sunset.json"), "utf-8");
+      expect(JSON.parse(content)).toEqual({ bloom: 1.5 });
+    });
+
     it("returns 400 when name is missing", async () => {
-      const body = JSON.stringify({ data: { root: true } });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", data: { root: true } });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -225,8 +274,17 @@ describe("API Plugin", () => {
     });
 
     it("returns 400 when data is missing", async () => {
-      const body = JSON.stringify({ name: "test" });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", name: "test" });
+      const req = mockReq("POST", "/api/objects/save", body);
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(400);
+    });
+
+    it("returns 400 when type is missing", async () => {
+      const body = JSON.stringify({ name: "test", data: {} });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -234,8 +292,8 @@ describe("API Plugin", () => {
     });
 
     it("returns 400 for path-traversal name", async () => {
-      const body = JSON.stringify({ name: "../evil", data: {} });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", name: "../evil", data: {} });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -244,15 +302,15 @@ describe("API Plugin", () => {
   });
 
   // -------------------------------------------------------------------------
-  // POST /api/duplicate
+  // POST /api/objects/duplicate
   // -------------------------------------------------------------------------
-  describe("POST /api/duplicate", () => {
-    it("copies source prefab to target", async () => {
+  describe("POST /api/objects/duplicate", () => {
+    it("copies source object to target", async () => {
       const data = { mesh: "box" };
       await writeFile(join(PREFABS_DIR, "original.json"), JSON.stringify(data));
 
-      const body = JSON.stringify({ source: "original", target: "copy" });
-      const req = mockReq("POST", "/api/duplicate", body);
+      const body = JSON.stringify({ type: "prefab", source: "original", target: "copy" });
+      const req = mockReq("POST", "/api/objects/duplicate", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -265,8 +323,8 @@ describe("API Plugin", () => {
     });
 
     it("returns 404 when source does not exist", async () => {
-      const body = JSON.stringify({ source: "missing", target: "copy" });
-      const req = mockReq("POST", "/api/duplicate", body);
+      const body = JSON.stringify({ type: "prefab", source: "missing", target: "copy" });
+      const req = mockReq("POST", "/api/objects/duplicate", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -274,8 +332,8 @@ describe("API Plugin", () => {
     });
 
     it("returns 400 when target is missing", async () => {
-      const body = JSON.stringify({ source: "a" });
-      const req = mockReq("POST", "/api/duplicate", body);
+      const body = JSON.stringify({ type: "prefab", source: "a" });
+      const req = mockReq("POST", "/api/objects/duplicate", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -284,14 +342,14 @@ describe("API Plugin", () => {
   });
 
   // -------------------------------------------------------------------------
-  // POST /api/rename
+  // POST /api/objects/rename
   // -------------------------------------------------------------------------
-  describe("POST /api/rename", () => {
-    it("renames a prefab file", async () => {
+  describe("POST /api/objects/rename", () => {
+    it("renames an object file", async () => {
       await writeFile(join(PREFABS_DIR, "old.json"), '{"x":1}');
 
-      const body = JSON.stringify({ oldName: "old", newName: "new" });
-      const req = mockReq("POST", "/api/rename", body);
+      const body = JSON.stringify({ type: "prefab", oldName: "old", newName: "new" });
+      const req = mockReq("POST", "/api/objects/rename", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -304,12 +362,12 @@ describe("API Plugin", () => {
       expect(files).not.toContain("old.json");
     });
 
-    it("also renames the baked GLB if it exists", async () => {
+    it("also renames the baked GLB if it exists (prefab type)", async () => {
       await writeFile(join(PREFABS_DIR, "hero.json"), '{"x":1}');
       await writeFile(join(BAKED_DIR, "hero.glb"), Buffer.from([0x67, 0x6c, 0x54, 0x46]));
 
-      const body = JSON.stringify({ oldName: "hero", newName: "champion" });
-      const req = mockReq("POST", "/api/rename", body);
+      const body = JSON.stringify({ type: "prefab", oldName: "hero", newName: "champion" });
+      const req = mockReq("POST", "/api/objects/rename", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -320,9 +378,25 @@ describe("API Plugin", () => {
       expect(bakedFiles).not.toContain("hero.glb");
     });
 
+    it("does not touch baked GLBs for non-prefab types", async () => {
+      await writeFile(join(RENDER_CONFIGS_DIR, "old-cfg.json"), '{"bloom":1}');
+      await writeFile(join(BAKED_DIR, "old-cfg.glb"), Buffer.from([0x00]));
+
+      const body = JSON.stringify({ type: "render-config", oldName: "old-cfg", newName: "new-cfg" });
+      const req = mockReq("POST", "/api/objects/rename", body);
+      const res = mockRes();
+      await callMiddleware(mw, req, res);
+
+      expect(res._status).toBe(200);
+
+      // GLB should remain untouched
+      const bakedFiles = await readdir(BAKED_DIR);
+      expect(bakedFiles).toContain("old-cfg.glb");
+    });
+
     it("returns 404 when oldName does not exist", async () => {
-      const body = JSON.stringify({ oldName: "ghost", newName: "solid" });
-      const req = mockReq("POST", "/api/rename", body);
+      const body = JSON.stringify({ type: "prefab", oldName: "ghost", newName: "solid" });
+      const req = mockReq("POST", "/api/objects/rename", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -330,8 +404,8 @@ describe("API Plugin", () => {
     });
 
     it("returns 400 when newName is missing", async () => {
-      const body = JSON.stringify({ oldName: "x" });
-      const req = mockReq("POST", "/api/rename", body);
+      const body = JSON.stringify({ type: "prefab", oldName: "x" });
+      const req = mockReq("POST", "/api/objects/rename", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -340,14 +414,14 @@ describe("API Plugin", () => {
   });
 
   // -------------------------------------------------------------------------
-  // DELETE /api/delete
+  // POST /api/objects/delete
   // -------------------------------------------------------------------------
-  describe("DELETE /api/delete", () => {
-    it("deletes a prefab JSON file", async () => {
+  describe("POST /api/objects/delete", () => {
+    it("deletes an object JSON file", async () => {
       await writeFile(join(PREFABS_DIR, "doomed.json"), "{}");
 
-      const body = JSON.stringify({ name: "doomed" });
-      const req = mockReq("DELETE", "/api/delete", body);
+      const body = JSON.stringify({ type: "prefab", name: "doomed" });
+      const req = mockReq("POST", "/api/objects/delete", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -358,12 +432,12 @@ describe("API Plugin", () => {
       expect(files).not.toContain("doomed.json");
     });
 
-    it("also deletes baked GLB if it exists", async () => {
+    it("also deletes baked GLB if it exists (prefab type)", async () => {
       await writeFile(join(PREFABS_DIR, "baked-thing.json"), "{}");
       await writeFile(join(BAKED_DIR, "baked-thing.glb"), Buffer.from([0x00]));
 
-      const body = JSON.stringify({ name: "baked-thing" });
-      const req = mockReq("DELETE", "/api/delete", body);
+      const body = JSON.stringify({ type: "prefab", name: "baked-thing" });
+      const req = mockReq("POST", "/api/objects/delete", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -373,9 +447,9 @@ describe("API Plugin", () => {
       expect(bakedFiles).not.toContain("baked-thing.glb");
     });
 
-    it("returns 404 when prefab does not exist", async () => {
-      const body = JSON.stringify({ name: "nope" });
-      const req = mockReq("DELETE", "/api/delete", body);
+    it("returns 404 when object does not exist", async () => {
+      const body = JSON.stringify({ type: "prefab", name: "nope" });
+      const req = mockReq("POST", "/api/objects/delete", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
 
@@ -435,32 +509,32 @@ describe("API Plugin", () => {
   // -------------------------------------------------------------------------
   describe("name sanitization", () => {
     it("rejects names with slashes", async () => {
-      const body = JSON.stringify({ name: "foo/bar", data: {} });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", name: "foo/bar", data: {} });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
       expect(res._status).toBe(400);
     });
 
     it("rejects names with backslashes", async () => {
-      const body = JSON.stringify({ name: "foo\\bar", data: {} });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", name: "foo\\bar", data: {} });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
       expect(res._status).toBe(400);
     });
 
     it("rejects names with double dots", async () => {
-      const body = JSON.stringify({ name: "..", data: {} });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", name: "..", data: {} });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
       expect(res._status).toBe(400);
     });
 
     it("rejects empty names", async () => {
-      const body = JSON.stringify({ name: "", data: {} });
-      const req = mockReq("POST", "/api/save", body);
+      const body = JSON.stringify({ type: "prefab", name: "", data: {} });
+      const req = mockReq("POST", "/api/objects/save", body);
       const res = mockRes();
       await callMiddleware(mw, req, res);
       expect(res._status).toBe(400);
