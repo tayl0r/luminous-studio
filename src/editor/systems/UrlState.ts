@@ -7,6 +7,7 @@ export interface UrlState {
   prefab?: string;
   selectedId?: string;
   camera?: { pos: [number, number, number]; target: [number, number, number] };
+  renderConfig?: string;
 }
 
 /** Parse current URL search params into editor state. */
@@ -45,6 +46,9 @@ export function readUrlState(): UrlState {
     }
   }
 
+  const rc = params.get("renderConfig");
+  if (rc) state.renderConfig = rc;
+
   return state;
 }
 
@@ -67,6 +71,10 @@ function syncUrlState(store: EditorStore, camera: EditorCamera): void {
   const t = camera.controls.target;
   const zoom = r1(p.distanceTo(t));
   params.set("cam", [r1(p.x), r1(p.y), r1(p.z), r1(t.x), r1(t.y), r1(t.z), zoom].join(","));
+
+  if (store.activeRenderConfigName) {
+    params.set("renderConfig", store.activeRenderConfigName);
+  }
 
   const search = params.toString();
   const newUrl = search ? `${window.location.pathname}?${search}` : window.location.pathname;

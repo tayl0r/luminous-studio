@@ -104,6 +104,14 @@ export function Editor() {
         .catch((e) => console.error("Failed to restore prefab from URL:", e));
     }
 
+    if (urlState.renderConfig) {
+      ApiClient.loadObject("render-config", urlState.renderConfig)
+        .then((data) => {
+          store.loadRenderConfig(urlState.renderConfig!, data);
+        })
+        .catch((e) => console.error("Failed to restore render config from URL:", e));
+    }
+
     // Sync editor state → URL (debounced)
     const disposeSync = createUrlSync(store, camera);
     return disposeSync;
