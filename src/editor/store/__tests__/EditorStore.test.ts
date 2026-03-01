@@ -74,13 +74,13 @@ describe("EditorStore", () => {
 
     it("supports all primitive types", () => {
       const store = createStore();
-      const types = ["cube", "sphere", "plane", "pyramid", "column", "transform"] as const;
+      const types = ["cube", "sphere", "plane", "pyramid", "column", "cone", "torus", "capsule", "ring", "torusKnot", "wedge", "icosphere", "transform"] as const;
       for (const type of types) {
         const node = store.addNode(store.prefabTree.id, type);
         expect(node).not.toBeNull();
         expect(node!.type).toBe(type);
       }
-      expect(store.prefabTree.children).toHaveLength(6);
+      expect(store.prefabTree.children).toHaveLength(13);
     });
 
     it("notifies listeners when a node is added", () => {

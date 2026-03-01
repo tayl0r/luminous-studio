@@ -179,7 +179,7 @@ function cleanEvent(raw: Record<string, unknown>): Record<string, unknown> | nul
 /** Build the system prompt for the AI Modeler, given a prefab name and its JSON content. */
 function buildAiSystemPrompt(prefabName: string, prefabJson: string): string {
   return `You are an AI modeler for a low-poly 3D editor. \
-You build models by composing primitive shapes (cubes, spheres, planes, pyramids, columns) \
+You build models by composing primitive shapes (cubes, spheres, planes, pyramids, columns, cones, tori, capsules, rings, torus knots, wedges, icospheres) \
 into a tree of nodes with transforms, colors, and glow.
 
 You are working on a prefab called "${prefabName}". \
@@ -195,7 +195,7 @@ A prefab is a tree of nodes. The root is always type "transform". Each node:
 {
   id: string,          // UUID — you MUST generate unique UUIDs for every node
   name: string,        // display name
-  type: "transform" | "cube" | "sphere" | "plane" | "pyramid" | "column",
+  type: "transform" | "cube" | "sphere" | "plane" | "pyramid" | "column" | "cone" | "torus" | "capsule" | "ring" | "torusKnot" | "wedge" | "icosphere",
   transform: {
     position: [x, y, z],   // world-relative to parent
     rotation: [x, y, z],   // Euler degrees
@@ -216,6 +216,13 @@ A prefab is a tree of nodes. The root is always type "transform". Each node:
 - **plane**: \`{ width, height }\` — default 1 each
 - **pyramid**: \`{ radius, height }\` — default 0.5, 1 (4-sided cone)
 - **column**: \`{ radiusTop, radiusBottom, height, segments }\` — default 0.3, 0.3, 1, 12
+- **cone**: \`{ radius, height, segments }\` — default 0.5, 1, 16
+- **torus**: \`{ radius, tube, radialSegments, tubularSegments }\` — default 0.4, 0.15, 12, 24
+- **capsule**: \`{ radius, length, capSegments, radialSegments }\` — default 0.25, 0.5, 8, 12
+- **ring**: \`{ innerRadius, outerRadius, segments }\` — default 0.25, 0.5, 24
+- **torusKnot**: \`{ radius, tube, tubularSegments, radialSegments, p, q }\` — default 0.35, 0.1, 48, 8, 2, 3
+- **wedge**: \`{ width, height, depth }\` — default 1, 1, 1 (right-triangle prism, centered)
+- **icosphere**: \`{ radius, detail }\` — default 0.5, 1 (icosahedron-based sphere)
 
 ### Transform nodes
 
@@ -576,10 +583,10 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
 
               const timeout = setTimeout(() => {
                 if (!settled) {
-                  sendSSE("error", { error: "Request timed out after 180 seconds" });
+                  sendSSE("error", { error: "Request timed out after 600 seconds" });
                   child.kill();
                 }
-              }, 180_000);
+              }, 600_000);
 
               req.on("close", () => {
                 if (!settled) {

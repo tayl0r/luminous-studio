@@ -61,6 +61,66 @@ export function createGeometry(node: PrefabNode): THREE.BufferGeometry {
       return new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments);
     }
 
+    case "cone": {
+      const radius = params.radius ?? 0.5;
+      const height = params.height ?? 1;
+      const segments = params.segments ?? 16;
+      return new THREE.ConeGeometry(radius, height, segments);
+    }
+
+    case "torus": {
+      const radius = params.radius ?? 0.4;
+      const tube = params.tube ?? 0.15;
+      const radialSegments = params.radialSegments ?? 12;
+      const tubularSegments = params.tubularSegments ?? 24;
+      return new THREE.TorusGeometry(radius, tube, radialSegments, tubularSegments);
+    }
+
+    case "capsule": {
+      const radius = params.radius ?? 0.25;
+      const length = params.length ?? 0.5;
+      const capSegments = params.capSegments ?? 8;
+      const radialSegments = params.radialSegments ?? 12;
+      return new THREE.CapsuleGeometry(radius, length, capSegments, radialSegments);
+    }
+
+    case "ring": {
+      const innerRadius = params.innerRadius ?? 0.25;
+      const outerRadius = params.outerRadius ?? 0.5;
+      const segments = params.segments ?? 24;
+      return new THREE.RingGeometry(innerRadius, outerRadius, segments);
+    }
+
+    case "torusKnot": {
+      const radius = params.radius ?? 0.35;
+      const tube = params.tube ?? 0.1;
+      const tubularSegments = params.tubularSegments ?? 48;
+      const radialSegments = params.radialSegments ?? 8;
+      const p = params.p ?? 2;
+      const q = params.q ?? 3;
+      return new THREE.TorusKnotGeometry(radius, tube, tubularSegments, radialSegments, p, q);
+    }
+
+    case "wedge": {
+      const width = params.width ?? 1;
+      const height = params.height ?? 1;
+      const depth = params.depth ?? 1;
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.lineTo(width, 0);
+      shape.lineTo(0, height);
+      shape.closePath();
+      const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+      geom.translate(-width / 2, -height / 2, -depth / 2);
+      return geom;
+    }
+
+    case "icosphere": {
+      const radius = params.radius ?? 0.5;
+      const detail = params.detail ?? 1;
+      return new THREE.IcosahedronGeometry(radius, detail);
+    }
+
     default:
       return new THREE.BoxGeometry(1, 1, 1);
   }

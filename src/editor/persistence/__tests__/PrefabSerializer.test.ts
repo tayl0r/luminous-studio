@@ -232,8 +232,8 @@ describe("PrefabSerializer", () => {
 
   // ── All 6 types survive round-trip ────────────────────────────────────
 
-  describe("all 6 node types survive round-trip", () => {
-    const types = ["transform", "cube", "sphere", "plane", "pyramid", "column"] as const;
+  describe("all 13 node types survive round-trip", () => {
+    const types = ["transform", "cube", "sphere", "plane", "pyramid", "column", "cone", "torus", "capsule", "ring", "torusKnot", "wedge", "icosphere"] as const;
 
     for (const type of types) {
       it(`${type} type survives round-trip`, () => {

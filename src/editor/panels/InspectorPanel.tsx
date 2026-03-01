@@ -433,6 +433,45 @@ const GEOMETRY_PARAM_SCHEMA: Record<
     { key: "width", label: "Width", min: 0.01, max: 20, step: 0.1, default: 1 },
     { key: "height", label: "Height", min: 0.01, max: 20, step: 0.1, default: 1 },
   ],
+  cone: [
+    { key: "radius", label: "Radius", min: 0.01, max: 10, step: 0.1, default: 0.5 },
+    { key: "height", label: "Height", min: 0.01, max: 20, step: 0.1, default: 1 },
+    { key: "segments", label: "Segments", min: 3, max: 64, step: 1, default: 16 },
+  ],
+  torus: [
+    { key: "radius", label: "Radius", min: 0.01, max: 10, step: 0.1, default: 0.4 },
+    { key: "tube", label: "Tube", min: 0.01, max: 5, step: 0.01, default: 0.15 },
+    { key: "radialSegments", label: "Radial Seg", min: 3, max: 64, step: 1, default: 12 },
+    { key: "tubularSegments", label: "Tubular Seg", min: 3, max: 128, step: 1, default: 24 },
+  ],
+  capsule: [
+    { key: "radius", label: "Radius", min: 0.01, max: 10, step: 0.1, default: 0.25 },
+    { key: "length", label: "Length", min: 0, max: 20, step: 0.1, default: 0.5 },
+    { key: "capSegments", label: "Cap Seg", min: 1, max: 32, step: 1, default: 8 },
+    { key: "radialSegments", label: "Radial Seg", min: 3, max: 64, step: 1, default: 12 },
+  ],
+  ring: [
+    { key: "innerRadius", label: "Inner R", min: 0, max: 10, step: 0.1, default: 0.25 },
+    { key: "outerRadius", label: "Outer R", min: 0.01, max: 10, step: 0.1, default: 0.5 },
+    { key: "segments", label: "Segments", min: 3, max: 128, step: 1, default: 24 },
+  ],
+  torusKnot: [
+    { key: "radius", label: "Radius", min: 0.01, max: 10, step: 0.1, default: 0.35 },
+    { key: "tube", label: "Tube", min: 0.01, max: 5, step: 0.01, default: 0.1 },
+    { key: "tubularSegments", label: "Tubular Seg", min: 3, max: 256, step: 1, default: 48 },
+    { key: "radialSegments", label: "Radial Seg", min: 3, max: 64, step: 1, default: 8 },
+    { key: "p", label: "P", min: 1, max: 20, step: 1, default: 2 },
+    { key: "q", label: "Q", min: 1, max: 20, step: 1, default: 3 },
+  ],
+  wedge: [
+    { key: "width", label: "Width", min: 0.01, max: 20, step: 0.1, default: 1 },
+    { key: "height", label: "Height", min: 0.01, max: 20, step: 0.1, default: 1 },
+    { key: "depth", label: "Depth", min: 0.01, max: 20, step: 0.1, default: 1 },
+  ],
+  icosphere: [
+    { key: "radius", label: "Radius", min: 0.01, max: 10, step: 0.1, default: 0.5 },
+    { key: "detail", label: "Detail", min: 0, max: 5, step: 1, default: 1 },
+  ],
 };
 
 function GeometrySection({

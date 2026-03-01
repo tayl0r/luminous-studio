@@ -16,6 +16,13 @@ const VALID_TYPES = new Set<string>([
   "plane",
   "pyramid",
   "column",
+  "cone",
+  "torus",
+  "capsule",
+  "ring",
+  "torusKnot",
+  "wedge",
+  "icosphere",
 ]);
 
 // ─── Serialized shape (mirrors PrefabNode but all plain JSON) ─────────────────

@@ -52,6 +52,55 @@ describe("PrimitiveFactory", () => {
       expect(mesh.geometry).toBeInstanceOf(THREE.CylinderGeometry);
     });
 
+    it("creates a Mesh with ConeGeometry for cone", () => {
+      const node = createDefaultNode("cone");
+      const obj = createObject3D(node);
+      const mesh = obj as THREE.Mesh;
+      expect(mesh.geometry).toBeInstanceOf(THREE.ConeGeometry);
+    });
+
+    it("creates a Mesh with TorusGeometry for torus", () => {
+      const node = createDefaultNode("torus");
+      const obj = createObject3D(node);
+      const mesh = obj as THREE.Mesh;
+      expect(mesh.geometry).toBeInstanceOf(THREE.TorusGeometry);
+    });
+
+    it("creates a Mesh with CapsuleGeometry for capsule", () => {
+      const node = createDefaultNode("capsule");
+      const obj = createObject3D(node);
+      const mesh = obj as THREE.Mesh;
+      expect(mesh.geometry).toBeInstanceOf(THREE.CapsuleGeometry);
+    });
+
+    it("creates a Mesh with RingGeometry for ring", () => {
+      const node = createDefaultNode("ring");
+      const obj = createObject3D(node);
+      const mesh = obj as THREE.Mesh;
+      expect(mesh.geometry).toBeInstanceOf(THREE.RingGeometry);
+    });
+
+    it("creates a Mesh with TorusKnotGeometry for torusKnot", () => {
+      const node = createDefaultNode("torusKnot");
+      const obj = createObject3D(node);
+      const mesh = obj as THREE.Mesh;
+      expect(mesh.geometry).toBeInstanceOf(THREE.TorusKnotGeometry);
+    });
+
+    it("creates a Mesh with ExtrudeGeometry for wedge", () => {
+      const node = createDefaultNode("wedge");
+      const obj = createObject3D(node);
+      const mesh = obj as THREE.Mesh;
+      expect(mesh.geometry).toBeInstanceOf(THREE.ExtrudeGeometry);
+    });
+
+    it("creates a Mesh with IcosahedronGeometry for icosphere", () => {
+      const node = createDefaultNode("icosphere");
+      const obj = createObject3D(node);
+      const mesh = obj as THREE.Mesh;
+      expect(mesh.geometry).toBeInstanceOf(THREE.IcosahedronGeometry);
+    });
+
     it("applies MeshStandardMaterial with color, emissive, opacity", () => {
       const node = createDefaultNode("cube");
       node.color = "#00ff00";

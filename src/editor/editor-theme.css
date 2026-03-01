@@ -364,6 +364,7 @@
 
 .hierarchy-quick-add {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   padding: 3px 6px;
@@ -1102,9 +1103,8 @@
   background: #111118;
   border: 1px solid #2a2a44;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
-  width: 80%;
-  max-width: 700px;
-  max-height: 80vh;
+  width: 90vw;
+  height: 90vh;
   display: flex;
   flex-direction: column;
 }
@@ -1150,6 +1150,10 @@
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
 }
 
 .ai-modeler-cursor::after {

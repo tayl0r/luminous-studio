@@ -79,6 +79,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
   const promptRef = useRef<string | undefined>(undefined);
   const thinkingRef = useRef<string | undefined>(undefined);
   const toolCallsRef = useRef<ToolCall[]>([]);
+  const detailModalRef = useRef<HTMLPreElement>(null);
   const [promptModal, setPromptModal] = useState<string | null>(null);
   const [detailModal, setDetailModal] = useState<{
     title: string;
@@ -86,7 +87,6 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     field: "thinkingText" | "toolCall";
     toolCallIndex?: number;
   } | null>(null);
-  const modalBodyRef = useRef<HTMLPreElement>(null);
   const detailModalBody = detailModal
     ? detailModal.field === "thinkingText"
       ? (messages[detailModal.messageIndex]?.thinkingText || "(no content)")
@@ -102,16 +102,6 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  // Auto-scroll modal body (only if user hasn't scrolled up)
-  useEffect(() => {
-    const el = modalBodyRef.current;
-    if (!el || !detailModal) return;
-    const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    if (isNearBottom) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [messages, detailModal]);
-
   // Focus input when expanded
   useEffect(() => {
     if (expanded) inputRef.current?.focus();
@@ -119,6 +109,31 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
 
   // Abort on unmount
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // Auto-scroll detail modal body when streaming content updates
+  useEffect(() => {
+    const el = detailModalRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+      if (isNearBottom) {
+        el.scrollTop = el.scrollHeight;
+      }
+    });
+  }, [detailModalBody]);
+
+  // Escape key closes modals
+  useEffect(() => {
+    if (!detailModal && !promptModal) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (detailModal) setDetailModal(null);
+        else if (promptModal) setPromptModal(null);
+      }
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [detailModal, promptModal]);
 
   const handleSend = useCallback(async () => {
     const text = input.trim();
@@ -445,7 +460,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
               <span>{detailModal.title}</span>
               <button className="ai-modeler-modal-close" onClick={() => setDetailModal(null)}>X</button>
             </div>
-            <pre ref={modalBodyRef} className="ai-modeler-modal-body">{detailModalBody}</pre>
+            <pre ref={detailModalRef} className="ai-modeler-modal-body">{detailModalBody}</pre>
           </div>
         </div>
       )}

@@ -453,6 +453,20 @@ function getTypeIcon(type: PrefabNode["type"]): string {
       return "\u25B3"; // △
     case "column":
       return "\u2502"; // │
+    case "cone":
+      return "\u25B2"; // ▲
+    case "torus":
+      return "\u25CE"; // ◎
+    case "capsule":
+      return "\u2B2D"; // ⬭
+    case "ring":
+      return "\u25CD"; // ◍
+    case "torusKnot":
+      return "\u221E"; // ∞
+    case "wedge":
+      return "\u25E2"; // ◢
+    case "icosphere":
+      return "\u2B21"; // ⬡
     default:
       return "\u25C6"; // ◆
   }
