@@ -5,6 +5,7 @@ import { Vector3Input } from "../components/Vector3Input";
 import { NumberInput } from "../components/NumberInput";
 import { ColorPicker } from "../components/ColorPicker";
 import { Slider } from "../components/Slider";
+import type { RenderConfig } from "../store/EditorStore";
 import type { PrefabNode, PrimitiveType } from "../primitives/types";
 import { TransformCommand, snapshotTransform } from "../commands/TransformCommand";
 import type { TransformSnapshot } from "../commands/TransformCommand";
@@ -31,6 +32,18 @@ export function InspectorPanel(props: IDockviewPanelProps) {
   }
 
   if (selectedNodes.length === 0) {
+    // Render config mode: show config controls when active and nothing selected
+    if (store.activeRenderConfig) {
+      return (
+        <div className="inspector-panel">
+          <div className="inspector-header">
+            <span className="inspector-header-name">{store.activeRenderConfigName}</span>
+            <span className="inspector-header-type">RENDER CONFIG</span>
+          </div>
+          <RenderConfigSection store={store} />
+        </div>
+      );
+    }
     return (
       <div className="inspector-panel inspector-empty">
         <span className="inspector-empty-text">No selection</span>
@@ -546,5 +559,63 @@ function GeometrySection({
         );
       })}
     </CollapsibleSection>
+  );
+}
+
+// ─── Render Config Section ──────────────────────────────────────────────────
+
+function RenderConfigSection({ store }: { store: EditorStore }) {
+  const config = store.activeRenderConfig;
+  if (!config) return null;
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleChange = useCallback((partial: Partial<RenderConfig>) => {
+    store.updateRenderConfig(partial);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => { store.saveRenderConfig(); }, 500);
+  }, [store]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        // Flush save on unmount
+        store.saveRenderConfig();
+      }
+    };
+  }, [store]);
+
+  return (
+    <>
+      <CollapsibleSection title="Bloom">
+        <Slider
+          label="Strength"
+          value={config.bloomStrength}
+          onChange={(v) => handleChange({ bloomStrength: v })}
+          min={0} max={10} step={0.1}
+        />
+        <Slider
+          label="Radius"
+          value={config.bloomRadius}
+          onChange={(v) => handleChange({ bloomRadius: v })}
+          min={0} max={2} step={0.01}
+        />
+        <Slider
+          label="Threshold"
+          value={config.bloomThreshold}
+          onChange={(v) => handleChange({ bloomThreshold: v })}
+          min={0} max={3} step={0.05}
+        />
+      </CollapsibleSection>
+      <CollapsibleSection title="Atmosphere">
+        <Slider
+          label="Fog Density"
+          value={config.fogDensity}
+          onChange={(v) => handleChange({ fogDensity: v })}
+          min={0} max={0.1} step={0.001}
+        />
+      </CollapsibleSection>
+    </>
   );
 }
