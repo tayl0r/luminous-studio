@@ -62,12 +62,89 @@
         white-space: nowrap;
         text-transform: uppercase;
       }
+
+      #debug-overlay {
+        position: fixed;
+        top: 80px;
+        right: 16px;
+        z-index: 1000;
+        background: rgba(6, 0, 15, 0.92);
+        border: 1px solid #4400aa;
+        border-radius: 6px;
+        padding: 12px 16px;
+        font-family: monospace;
+        font-size: 11px;
+        color: #ccc;
+        min-width: 240px;
+        pointer-events: auto;
+      }
+
+      .debug-title {
+        color: #ff00ff;
+        text-shadow: 0 0 8px #ff00ff;
+        letter-spacing: 3px;
+        font-size: 10px;
+        margin-bottom: 10px;
+        text-transform: uppercase;
+      }
+
+      .debug-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+        cursor: pointer;
+      }
+
+      .debug-row span:first-child {
+        flex: 0 0 110px;
+        color: #888;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        font-size: 9px;
+      }
+
+      .debug-row input[type="range"] {
+        flex: 1;
+        accent-color: #ff00ff;
+        height: 4px;
+      }
+
+      .debug-row span:last-child {
+        flex: 0 0 40px;
+        text-align: right;
+        color: #00eeff;
+        text-shadow: 0 0 4px #00aaff;
+      }
     </style>
   </head>
   <body>
     <div id="title">✦ BLOB WORLD ✦</div>
     <div id="weapon-name"></div>
     <div id="hud">WASD — move  |  Q/E — cycle weapon  |  SPACE — fire</div>
+    <div id="debug-overlay" style="display:none;">
+      <div class="debug-title">RENDER CONFIG</div>
+      <label class="debug-row">
+        <span>Bloom Strength</span>
+        <input type="range" id="dbg-bloom-str" min="0" max="10" step="0.1" value="3.5">
+        <span id="dbg-bloom-str-val">3.50</span>
+      </label>
+      <label class="debug-row">
+        <span>Bloom Radius</span>
+        <input type="range" id="dbg-bloom-rad" min="0" max="2" step="0.01" value="0.1">
+        <span id="dbg-bloom-rad-val">0.10</span>
+      </label>
+      <label class="debug-row">
+        <span>Bloom Threshold</span>
+        <input type="range" id="dbg-bloom-thr" min="0" max="3" step="0.05" value="1.0">
+        <span id="dbg-bloom-thr-val">1.00</span>
+      </label>
+      <label class="debug-row">
+        <span>Fog Density</span>
+        <input type="range" id="dbg-fog-den" min="0" max="0.1" step="0.001" value="0.018">
+        <span id="dbg-fog-den-val">0.018</span>
+      </label>
+    </div>
     <script type="module" src="/src/game/main.ts"></script>
   </body>
 </html>

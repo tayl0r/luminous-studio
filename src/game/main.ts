@@ -200,6 +200,14 @@ setActiveWeapon(0);
 // ─── Input ───────────────────────────────────────────────────────────────────
 const keys = new Set<string>();
 window.addEventListener("keydown", e => {
+  // Debug overlay toggle
+  if (e.key === "`") {
+    debugOverlay.style.display = debugOverlay.style.display === "none" ? "block" : "none";
+    e.preventDefault();
+    return;
+  }
+  // Don't capture keys when a slider/input is focused
+  if (document.activeElement instanceof HTMLInputElement) return;
   if (e.key === "q") { setActiveWeapon(activeWeaponIdx - 1); e.preventDefault(); return; }
   if (e.key === "e") { setActiveWeapon(activeWeaponIdx + 1); e.preventDefault(); return; }
   if (e.key === " ") { weapons[activeWeaponIdx].onFire(weaponCtx); e.preventDefault(); return; }
@@ -210,6 +218,26 @@ window.addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
 
 window.addEventListener("resize", () => {
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ─── Debug overlay ──────────────────────────────────────────────────────────
+const debugOverlay = document.getElementById("debug-overlay")!;
+
+function bindDebugSlider(id: string, valId: string, apply: (v: number) => void) {
+  const slider = document.getElementById(id) as HTMLInputElement;
+  const valEl = document.getElementById(valId)!;
+  slider.addEventListener("input", () => {
+    const v = parseFloat(slider.value);
+    valEl.textContent = v.toFixed(v < 1 ? 3 : 2);
+    apply(v);
+  });
+}
+
+bindDebugSlider("dbg-bloom-str", "dbg-bloom-str-val", (v) => { bloom.strength = v; });
+bindDebugSlider("dbg-bloom-rad", "dbg-bloom-rad-val", (v) => { bloom.radius = v; });
+bindDebugSlider("dbg-bloom-thr", "dbg-bloom-thr-val", (v) => { bloom.threshold = v; });
+bindDebugSlider("dbg-fog-den", "dbg-fog-den-val", (v) => {
+  (scene.fog as THREE.FogExp2).density = v;
 });
 
 // ─── Reusable vectors (avoid allocs per frame) ───────────────────────────────
