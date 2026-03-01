@@ -580,8 +580,8 @@ function RenderConfigSection({ store }: { store: EditorStore }) {
     return () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
-        // Flush save on unmount
-        store.saveRenderConfig();
+        // Flush save on unmount — catch to avoid unhandled rejection
+        store.saveRenderConfig().catch(() => {});
       }
     };
   }, [store]);

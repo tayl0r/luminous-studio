@@ -586,6 +586,13 @@ export class EditorStore {
     this.notify();
   }
 
+  /** Clear the dirty flag (e.g. after save or delete). */
+  clearDirty(): void {
+    if (!this.isDirty) return;
+    this.isDirty = false;
+    this.notify();
+  }
+
   /** Set the current prefab name (for rename tracking). */
   setCurrentPrefabName(name: string | null): void {
     this.currentPrefabName = name;

@@ -51,6 +51,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
   const bakedCameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const bakedControlsRef = useRef<OrbitControls | null>(null);
   const bakedComposerRef = useRef<EffectComposer | null>(null);
+  const bakedBloomPassRef = useRef<UnrealBloomPass | null>(null);
   const bakedMeshRef = useRef<THREE.Object3D | null>(null);
   const bakedFrameIdRef = useRef<number>(0);
   const [hasBakedContent, setHasBakedContent] = useState(false);
@@ -270,6 +271,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
     bakedComposerRef.current = composer;
+    bakedBloomPassRef.current = bloomPass;
 
     // ResizeObserver
     const resizeObserver = new ResizeObserver((entries) => {
@@ -288,6 +290,13 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     function animate() {
       bakedFrameIdRef.current = requestAnimationFrame(animate);
       if (activeTabRef.current !== "baked") return;
+      // Apply active render config to baked bloom
+      if (bakedBloomPassRef.current) {
+        const cfg = storeRef.current.activeRenderConfig ?? DEFAULT_RENDER_CONFIG;
+        bakedBloomPassRef.current.strength = cfg.bloomStrength;
+        bakedBloomPassRef.current.radius = cfg.bloomRadius;
+        bakedBloomPassRef.current.threshold = cfg.bloomThreshold;
+      }
       controls.update();
       composer.render();
     }
@@ -321,6 +330,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       bakedCameraRef.current = null;
       bakedControlsRef.current = null;
       bakedComposerRef.current = null;
+      bakedBloomPassRef.current = null;
     };
   }, []);
 

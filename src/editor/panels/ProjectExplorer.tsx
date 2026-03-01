@@ -175,7 +175,7 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
         if (asset.type === "prefab" && store.currentPrefabName === asset.name) {
           store.clearScene();
           store.setCurrentPrefabName(null);
-          store.isDirty = false;
+          store.clearDirty();
         }
         if (asset.type === "render-config" && store.activeRenderConfigName === asset.name) {
           store.clearRenderConfig();
