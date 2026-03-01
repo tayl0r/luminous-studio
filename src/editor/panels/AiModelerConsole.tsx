@@ -71,13 +71,34 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const streamTextRef = useRef("");
   const promptRef = useRef<string | undefined>(undefined);
+  const thinkingRef = useRef<string | undefined>(undefined);
+  const toolNameRef = useRef<string | undefined>(undefined);
+  const toolInputRef = useRef<string | undefined>(undefined);
   const [promptModal, setPromptModal] = useState<string | null>(null);
-  const [detailModal, setDetailModal] = useState<{ title: string; body: string } | null>(null);
+  const [detailModal, setDetailModal] = useState<{
+    title: string;
+    messageIndex: number;
+    field: "thinkingText" | "toolInputText";
+  } | null>(null);
+  const modalBodyRef = useRef<HTMLPreElement>(null);
+  const detailModalBody = detailModal
+    ? (messages[detailModal.messageIndex]?.[detailModal.field] || "(no content)")
+    : null;
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
+
+  // Auto-scroll modal body (only if user hasn't scrolled up)
+  useEffect(() => {
+    const el = modalBodyRef.current;
+    if (!el || !detailModal) return;
+    const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (isNearBottom) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, detailModal]);
 
   // Focus input when expanded
   useEffect(() => {
@@ -104,6 +125,9 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     setLoading(true);
     streamTextRef.current = "";
     promptRef.current = undefined;
+    thinkingRef.current = undefined;
+    toolNameRef.current = undefined;
+    toolInputRef.current = undefined;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -146,6 +170,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
             });
           },
           onThinking: (thinkingText: string) => {
+            thinkingRef.current = thinkingText;
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
@@ -156,6 +181,8 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
             });
           },
           onTool: (tool) => {
+            toolNameRef.current = tool.name;
+            toolInputRef.current = "";
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
@@ -171,6 +198,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
             });
           },
           onToolInput: (json: string) => {
+            toolInputRef.current = json;
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
@@ -185,7 +213,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
               const next = [...prev];
               const last = next[next.length - 1];
               if (last && last.streaming) {
-                next[next.length - 1] = { ...last, toolStatus: undefined, toolName: undefined, toolInputText: undefined };
+                next[next.length - 1] = { ...last, toolStatus: undefined };
               }
               return next;
             });
@@ -195,9 +223,14 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
       );
 
       localStorage.setItem(LS_SESSION_STARTED, "true");
-      const finalMsg: AiMessage = { role: "assistant", text: result.response };
+      const finalMsg: AiMessage = {
+        role: "assistant",
+        text: result.response,
+        thinkingText: thinkingRef.current,
+        toolName: toolNameRef.current,
+        toolInputText: toolInputRef.current,
+      };
       const withResponse = [...updated, finalMsg];
-      // Preserve fullPrompt on the user message
       if (promptRef.current) {
         const userIdx = withResponse.findIndex((m) => m === userMsg);
         if (userIdx >= 0) {
@@ -233,6 +266,8 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     setMessages([]);
     setInput("");
     setLoading(false);
+    setDetailModal(null);
+    setPromptModal(null);
     localStorage.removeItem(LS_MESSAGES);
     localStorage.removeItem(LS_SESSION_STARTED);
     const newId = crypto.randomUUID();
@@ -293,12 +328,21 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
                     thinking...
                     <button
                       className="ai-modeler-info-btn"
-                      onClick={() => setDetailModal({ title: "THINKING", body: msg.thinkingText! })}
+                      onClick={() => setDetailModal({ title: "THINKING", messageIndex: i, field: "thinkingText" })}
                       title="View thinking"
                     >
                       i
                     </button>
                   </div>
+                )}
+                {!msg.streaming && msg.thinkingText && (
+                  <button
+                    className="ai-modeler-info-btn"
+                    onClick={() => setDetailModal({ title: "THINKING", messageIndex: i, field: "thinkingText" })}
+                    title="View thinking"
+                  >
+                    i
+                  </button>
                 )}
                 {msg.toolStatus && (
                   <div className="ai-modeler-tool-status">
@@ -307,7 +351,8 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
                       className="ai-modeler-info-btn"
                       onClick={() => setDetailModal({
                         title: `TOOL: ${msg.toolName ?? "unknown"}`,
-                        body: msg.toolInputText || "(no input yet)",
+                        messageIndex: i,
+                        field: "toolInputText",
                       })}
                       title="View tool input"
                     >
@@ -366,7 +411,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
               <span>{detailModal.title}</span>
               <button className="ai-modeler-modal-close" onClick={() => setDetailModal(null)}>X</button>
             </div>
-            <pre className="ai-modeler-modal-body">{detailModal.body}</pre>
+            <pre ref={modalBodyRef} className="ai-modeler-modal-body">{detailModalBody}</pre>
           </div>
         </div>
       )}
