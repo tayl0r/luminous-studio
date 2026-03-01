@@ -28,6 +28,8 @@ export function ViewportPanel(props: IDockviewPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const composerRef = useRef<EffectComposer | null>(null);
+  const bloomPassRef = useRef<UnrealBloomPass | null>(null);
+  const storeRef = useRef(store);
   const [activeTab, setActiveTab] = useState<ViewportTab>("scene");
 
   useEffect(() => {
@@ -36,6 +38,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
   }, [store.currentPrefabName, props.api]);
   const activeTabRef = useRef<ViewportTab>(activeTab);
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+  useEffect(() => { storeRef.current = store; }, [store]);
   const [isBaking, setIsBaking] = useState(false);
   const [bakeError, setBakeError] = useState<string | null>(null);
   const isSaving = store.isSaving;
@@ -95,8 +98,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(w, h);
-    renderer.toneMapping = THREE.ReinhardToneMapping;
-    renderer.toneMappingExposure = 1.8;
+    renderer.toneMapping = THREE.NoToneMapping;
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
@@ -116,13 +118,14 @@ export function ViewportPanel(props: IDockviewPanelProps) {
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(w, h),
-      1.5,  // strength
-      0.4,  // radius
-      0.3,  // threshold
+      3.5,  // strength (HDR threshold default)
+      0.1,  // radius
+      1.0,  // threshold
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
     composerRef.current = composer;
+    bloomPassRef.current = bloomPass;
 
     // Camera aspect
     editorCamera.resize(w, h);
@@ -165,6 +168,15 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       if (activeTabRef.current !== "scene") return;
       editorCamera.update();
       selectionManager.tick();
+      // Apply active render config to bloom/fog
+      const rc = storeRef.current.activeRenderConfig;
+      if (rc && bloomPassRef.current) {
+        bloomPassRef.current.strength = rc.bloomStrength;
+        bloomPassRef.current.radius = rc.bloomRadius;
+        bloomPassRef.current.threshold = rc.bloomThreshold;
+        const fog = editorScene.getScene().fog as THREE.FogExp2 | null;
+        if (fog) fog.density = rc.fogDensity;
+      }
       composer.render();
       // Render overlays on top without bloom (clear depth so they are never occluded)
       renderer.autoClear = false;
@@ -187,6 +199,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
+      bloomPassRef.current = null;
       rendererRef.current = null;
       composerRef.current = null;
     };
@@ -230,8 +243,7 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(w, h);
-    renderer.toneMapping = THREE.ReinhardToneMapping;
-    renderer.toneMappingExposure = 1.8;
+    renderer.toneMapping = THREE.NoToneMapping;
     container.appendChild(renderer.domElement);
     bakedRendererRef.current = renderer;
 
@@ -249,9 +261,9 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(w, h),
-      1.5,
-      0.4,
-      0.3,
+      3.5,  // strength (HDR threshold default)
+      0.1,  // radius
+      1.0,  // threshold
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -542,6 +554,11 @@ export function ViewportPanel(props: IDockviewPanelProps) {
           <span className="viewport-status-item">
             Sel: {store.selectedIds.size}
           </span>
+          {store.activeRenderConfigName && (
+            <span className="viewport-status-item viewport-status-rc">
+              RC: {store.activeRenderConfigName}
+            </span>
+          )}
         </div>
       )}
     </div>

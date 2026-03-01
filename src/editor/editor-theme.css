@@ -944,3 +944,11 @@
 .project-explorer-item-icon-rc {
   color: #ff00ff;
 }
+
+/* ─── Viewport status — render config indicator ───────────────────────── */
+
+.viewport-status-rc {
+  color: #ff00ff;
+  text-shadow: none;
+  margin-left: auto;
+}
