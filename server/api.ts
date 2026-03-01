@@ -569,6 +569,8 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
               let settled = false;
               let lineBuf = "";
               let doneSent = false;
+              let sessionNotFound = false;
+              let sessionAlreadyInUse = false;
               const stderrChunks: Buffer[] = [];
               const child = spawn("claude", args, { stdio: ["pipe", "pipe", "pipe"] });
 
@@ -599,6 +601,18 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
                   try {
                     const raw = JSON.parse(line);
                     console.log(`${tag} raw: type=${raw.type} subtype=${raw.subtype ?? "-"}`);
+                    // Detect session errors in stdout for retry logic
+                    if (raw.type === "result" && raw.subtype === "error_during_execution" && Array.isArray(raw.errors)) {
+                      const errText = raw.errors.join(" ");
+                      if (errText.includes("No conversation found") || errText.includes("No session found")) {
+                        sessionNotFound = true;
+                        continue;
+                      }
+                      if (errText.includes("already in use")) {
+                        sessionAlreadyInUse = true;
+                        continue;
+                      }
+                    }
                     if (raw.type === "result" && raw.subtype === "success") {
                       doneSent = true;
                     }
@@ -641,34 +655,45 @@ export function apiPlugin(config?: ApiPluginConfig): Plugin {
 
                 const stderr = Buffer.concat(stderrChunks).toString("utf-8");
 
-                // Retry: --resume failed because session doesn't exist → try --session-id
-                if (code !== 0 && mode === "resume" && isNew && stderr.includes("No session found")) {
-                  console.log(`${tag} session not found, retrying with --session-id`);
-                  startChild("new");
-                  return;
-                }
-                // Retry: --session-id failed because session already exists → try --resume
-                if (code !== 0 && mode === "new" && stderr.includes("already in use")) {
-                  console.log(`${tag} session already exists, retrying with --resume`);
-                  startChild("resume");
-                  return;
-                }
-
-                // Flush remaining buffer
+                // Flush remaining buffer FIRST so session-error flags are up-to-date
                 if (lineBuf.trim()) {
                   try {
                     const raw = JSON.parse(lineBuf);
+                    if (raw.type === "result" && raw.subtype === "error_during_execution" && Array.isArray(raw.errors)) {
+                      const errText = raw.errors.join(" ");
+                      if (errText.includes("No conversation found") || errText.includes("No session found")) {
+                        sessionNotFound = true;
+                      } else if (errText.includes("already in use")) {
+                        sessionAlreadyInUse = true;
+                      }
+                    }
                     if (raw.type === "result" && raw.subtype === "success") {
                       doneSent = true;
                     }
-                    const cleaned = cleanEvent(raw);
-                    if (cleaned) {
-                      sendSSE("message", cleaned);
+                    if (!sessionNotFound && !sessionAlreadyInUse) {
+                      const cleaned = cleanEvent(raw);
+                      if (cleaned) {
+                        sendSSE("message", cleaned);
+                      }
                     }
                   } catch {
                     console.warn(`${tag} unparseable lineBuf: ${lineBuf.slice(0, 200)}`);
                   }
                 }
+
+                // Retry: --resume failed because session doesn't exist → try --session-id
+                if (code !== 0 && mode === "resume" && isNew && (sessionNotFound || stderr.includes("No session found") || stderr.includes("No conversation found"))) {
+                  console.log(`${tag} session not found, retrying with --session-id`);
+                  startChild("new");
+                  return;
+                }
+                // Retry: --session-id failed because session already exists → try --resume
+                if (code !== 0 && mode === "new" && (sessionAlreadyInUse || stderr.includes("already in use"))) {
+                  console.log(`${tag} session already exists, retrying with --resume`);
+                  startChild("resume");
+                  return;
+                }
+
                 if (code !== 0) {
                   sendSSE("error", { error: stderr || `Process exited with code ${code}` });
                 } else if (!doneSent) {
