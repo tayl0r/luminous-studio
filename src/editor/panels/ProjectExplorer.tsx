@@ -3,13 +3,29 @@ import type { IDockviewPanelProps } from "dockview";
 import { useEditorStore } from "../EditorContext";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import * as ApiClient from "../persistence/ApiClient";
-import { serialize, deserialize } from "../persistence/PrefabSerializer";
+import { serialize } from "../persistence/PrefabSerializer";
+import { deserialize } from "../persistence/PrefabSerializer";
+import { DEFAULT_RENDER_CONFIG } from "../persistence/RenderConfigSerializer";
 
-// ─── ProjectExplorer — browse, open, and manage saved prefab files ──────────
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+interface AssetEntry {
+  name: string;
+  type: string;
+}
+
+type AssetType = "prefab" | "render-config";
+
+const ASSET_TYPE_LABELS: Record<AssetType, string> = {
+  prefab: "Prefab",
+  "render-config": "Render Config",
+};
+
+// ─── ProjectExplorer — browse, open, and manage saved assets ─────────────────
 
 export function ProjectExplorer(_props: IDockviewPanelProps) {
   const store = useEditorStore();
-  const [prefabs, setPrefabs] = useState<string[]>([]);
+  const [assets, setAssets] = useState<AssetEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -17,177 +33,229 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
-    prefabName: string;
+    asset: AssetEntry;
   } | null>(null);
 
   // Inline rename state
-  const [renamingName, setRenamingName] = useState<string | null>(null);
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
 
-  // ── Fetch prefab list ─────────────────────────────────────────────────
+  // Add dropdown state
+  const [addDropdownOpen, setAddDropdownOpen] = useState(false);
+  const addBtnRef = useRef<HTMLDivElement>(null);
 
-  const fetchPrefabs = useCallback(async () => {
+  // Close Add dropdown on outside click
+  useEffect(() => {
+    if (!addDropdownOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (addBtnRef.current && !addBtnRef.current.contains(e.target as Node)) {
+        setAddDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [addDropdownOpen]);
+
+  // ── Fetch all assets ──────────────────────────────────────────────────
+
+  const fetchAssets = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const result = await ApiClient.listPrefabs();
-      setPrefabs(result.prefabs);
+      const result = await ApiClient.listObjects();
+      setAssets(result.objects);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load prefabs");
+      setError(e instanceof Error ? e.message : "Failed to load assets");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchPrefabs();
-  }, [fetchPrefabs]);
+    fetchAssets();
+  }, [fetchAssets]);
 
-  // ── Open prefab (double-click) ────────────────────────────────────────
+  // ── Open asset (double-click) ─────────────────────────────────────────
 
   const handleOpen = useCallback(
-    async (name: string) => {
+    async (asset: AssetEntry) => {
       try {
-        const data = await ApiClient.loadPrefab(name);
-        const rootNode = deserialize(data);
-        store.loadPrefab(name, rootNode);
+        if (asset.type === "prefab") {
+          const data = await ApiClient.loadObject("prefab", asset.name);
+          const rootNode = deserialize(data);
+          store.loadPrefab(asset.name, rootNode);
+        } else if (asset.type === "render-config") {
+          const data = await ApiClient.loadObject("render-config", asset.name);
+          store.loadRenderConfig(asset.name, data);
+          // Deselect nodes so Inspector shows render config
+          store.deselectAll();
+        }
       } catch (e) {
-        console.error("Failed to open prefab:", e);
+        console.error("Failed to open asset:", e);
       }
     },
     [store],
   );
 
-  // ── New prefab ────────────────────────────────────────────────────────
+  // ── New asset ─────────────────────────────────────────────────────────
 
-  const handleNewPrefab = useCallback(async () => {
-    const name = window.prompt("New prefab name:");
+  const handleNew = useCallback(async (type: AssetType) => {
+    setAddDropdownOpen(false);
+    const label = ASSET_TYPE_LABELS[type];
+    const name = window.prompt(`New ${label} name:`);
     if (!name || !name.trim()) return;
 
     const trimmed = name.trim();
-    store.newPrefab(trimmed);
 
-    // Save the empty prefab to the server
     try {
-      await ApiClient.savePrefab(trimmed, serialize(store.prefabTree));
-      await fetchPrefabs();
+      if (type === "prefab") {
+        store.newPrefab(trimmed);
+        await ApiClient.saveObject("prefab", trimmed, serialize(store.prefabTree));
+      } else if (type === "render-config") {
+        await ApiClient.saveObject("render-config", trimmed, DEFAULT_RENDER_CONFIG);
+        // Load the newly created config as active
+        store.loadRenderConfig(trimmed, DEFAULT_RENDER_CONFIG);
+        store.deselectAll();
+      }
+      await fetchAssets();
     } catch (e) {
-      console.error("Failed to save new prefab:", e);
-      // Roll back: clear the prefab name since it wasn't saved
-      store.clearScene();
-      store.setCurrentPrefabName(null);
+      console.error(`Failed to create ${type}:`, e);
+      if (type === "prefab") {
+        store.clearScene();
+        store.setCurrentPrefabName(null);
+      }
     }
-  }, [store, fetchPrefabs]);
+  }, [store, fetchAssets]);
 
   // ── Context menu handlers ─────────────────────────────────────────────
 
   const handleContextMenu = useCallback(
-    (e: React.MouseEvent, prefabName: string) => {
+    (e: React.MouseEvent, asset: AssetEntry) => {
       e.preventDefault();
       e.stopPropagation();
-      setCtxMenu({ x: e.clientX, y: e.clientY, prefabName });
+      setCtxMenu({ x: e.clientX, y: e.clientY, asset });
     },
     [],
   );
 
   const closeCtxMenu = useCallback(() => setCtxMenu(null), []);
 
+  const assetKey = (a: AssetEntry) => `${a.type}:${a.name}`;
+
   const handleRename = useCallback(
-    async (oldName: string, newName: string) => {
-      if (!newName.trim() || newName.trim() === oldName) {
-        setRenamingName(null);
+    async (asset: AssetEntry, newName: string) => {
+      if (!newName.trim() || newName.trim() === asset.name) {
+        setRenamingKey(null);
         return;
       }
 
       try {
-        await ApiClient.renamePrefab(oldName, newName.trim());
-        // If the renamed prefab is currently open, update the name
-        if (store.currentPrefabName === oldName) {
+        await ApiClient.renameObject(asset.type, asset.name, newName.trim());
+        if (asset.type === "prefab" && store.currentPrefabName === asset.name) {
           store.setCurrentPrefabName(newName.trim());
         }
-        await fetchPrefabs();
+        if (asset.type === "render-config" && store.activeRenderConfigName === asset.name) {
+          store.activeRenderConfigName = newName.trim();
+        }
+        await fetchAssets();
       } catch (e) {
-        console.error("Failed to rename prefab:", e);
+        console.error("Failed to rename asset:", e);
       }
-      setRenamingName(null);
+      setRenamingKey(null);
     },
-    [store, fetchPrefabs],
+    [store, fetchAssets],
   );
 
   const handleDelete = useCallback(
-    async (name: string) => {
-      const confirmed = window.confirm(`Delete prefab "${name}"?`);
+    async (asset: AssetEntry) => {
+      const confirmed = window.confirm(`Delete ${ASSET_TYPE_LABELS[asset.type as AssetType] ?? asset.type} "${asset.name}"?`);
       if (!confirmed) return;
 
       try {
-        await ApiClient.deletePrefab(name);
-        // If the deleted prefab was open, clear the scene and reset state
-        if (store.currentPrefabName === name) {
+        await ApiClient.deleteObject(asset.type, asset.name);
+        if (asset.type === "prefab" && store.currentPrefabName === asset.name) {
           store.clearScene();
           store.setCurrentPrefabName(null);
           store.isDirty = false;
         }
-        await fetchPrefabs();
+        if (asset.type === "render-config" && store.activeRenderConfigName === asset.name) {
+          store.clearRenderConfig();
+        }
+        await fetchAssets();
       } catch (e) {
-        console.error("Failed to delete prefab:", e);
+        console.error("Failed to delete asset:", e);
       }
     },
-    [store, fetchPrefabs],
+    [store, fetchAssets],
   );
 
   const handleDuplicate = useCallback(
-    async (name: string) => {
+    async (asset: AssetEntry) => {
       try {
-        let target = `${name} (Copy)`;
-        // Check for collisions and increment
+        const names = assets.filter((a) => a.type === asset.type).map((a) => a.name);
+        let target = `${asset.name} (Copy)`;
         let counter = 2;
-        while (prefabs.includes(target)) {
-          target = `${name} (Copy ${counter})`;
+        while (names.includes(target)) {
+          target = `${asset.name} (Copy ${counter})`;
           counter++;
         }
-        await ApiClient.duplicatePrefab(name, target);
-        await fetchPrefabs();
+        await ApiClient.duplicateObject(asset.type, asset.name, target);
+        await fetchAssets();
       } catch (e) {
-        console.error("Failed to duplicate prefab:", e);
+        console.error("Failed to duplicate asset:", e);
       }
     },
-    [prefabs, fetchPrefabs],
+    [assets, fetchAssets],
   );
 
   const buildMenuItems = useCallback(
-    (prefabName: string): MenuItem[] => [
-      {
-        label: "Rename",
-        action: () => setRenamingName(prefabName),
-      },
-      {
-        label: "Duplicate",
-        action: () => handleDuplicate(prefabName),
-      },
-      {
-        label: "Delete",
-        action: () => handleDelete(prefabName),
-      },
+    (asset: AssetEntry): MenuItem[] => [
+      { label: "Rename", action: () => setRenamingKey(assetKey(asset)) },
+      { label: "Duplicate", action: () => handleDuplicate(asset) },
+      { label: "Delete", action: () => handleDelete(asset) },
     ],
     [handleDuplicate, handleDelete],
   );
 
-  // ── Render ─────────────────────────────────────────────────────────────
+  // ── Separate assets by type ───────────────────────────────────────────
+
+  const prefabs = assets.filter((a) => a.type === "prefab");
+  const renderConfigs = assets.filter((a) => a.type === "render-config");
+
+  // ── Render ────────────────────────────────────────────────────────────
 
   return (
     <div className="project-explorer" data-testid="project-explorer">
-      {/* Header with New Prefab button */}
       <div className="project-explorer-header">
-        <span className="project-explorer-title">Prefabs</span>
-        <button
-          className="project-explorer-new-btn"
-          onClick={handleNewPrefab}
-          data-testid="new-prefab-btn"
-        >
-          + New
-        </button>
+        <span className="project-explorer-title">Assets</span>
+        <div className="project-explorer-add-wrapper" ref={addBtnRef}>
+          <button
+            className="project-explorer-new-btn"
+            onClick={() => setAddDropdownOpen(!addDropdownOpen)}
+            data-testid="add-asset-btn"
+          >
+            + Add
+          </button>
+          {addDropdownOpen && (
+            <div className="project-explorer-add-dropdown">
+              <button
+                className="project-explorer-add-item"
+                onClick={() => handleNew("prefab")}
+                data-testid="add-prefab-btn"
+              >
+                Prefab
+              </button>
+              <button
+                className="project-explorer-add-item"
+                onClick={() => handleNew("render-config")}
+                data-testid="add-render-config-btn"
+              >
+                Render Config
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Prefab list */}
       <div className="project-explorer-list">
         {loading && (
           <div className="project-explorer-status">Loading...</div>
@@ -199,29 +267,52 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
           </div>
         )}
 
-        {!loading && !error && prefabs.length === 0 && (
-          <div className="project-explorer-status">No prefabs yet</div>
+        {!loading && !error && assets.length === 0 && (
+          <div className="project-explorer-status">No assets yet</div>
         )}
 
-        {prefabs.map((name) => (
-          <PrefabItem
-            key={name}
-            name={name}
-            isActive={store.currentPrefabName === name}
-            isDirty={store.currentPrefabName === name && store.isDirty}
-            isRenaming={renamingName === name}
-            onOpen={handleOpen}
-            onContextMenu={handleContextMenu}
-            onRenameSubmit={(newName) => handleRename(name, newName)}
-          />
-        ))}
+        {!loading && !error && prefabs.length > 0 && (
+          <>
+            <div className="project-explorer-type-label">Prefabs</div>
+            {prefabs.map((asset) => (
+              <AssetItem
+                key={assetKey(asset)}
+                asset={asset}
+                isActive={store.currentPrefabName === asset.name}
+                isDirty={store.currentPrefabName === asset.name && store.isDirty}
+                isRenaming={renamingKey === assetKey(asset)}
+                onOpen={handleOpen}
+                onContextMenu={handleContextMenu}
+                onRenameSubmit={(newName) => handleRename(asset, newName)}
+              />
+            ))}
+          </>
+        )}
+
+        {!loading && !error && renderConfigs.length > 0 && (
+          <>
+            <div className="project-explorer-type-label">Render Configs</div>
+            {renderConfigs.map((asset) => (
+              <AssetItem
+                key={assetKey(asset)}
+                asset={asset}
+                isActive={store.activeRenderConfigName === asset.name}
+                isDirty={false}
+                isRenaming={renamingKey === assetKey(asset)}
+                onOpen={handleOpen}
+                onContextMenu={handleContextMenu}
+                onRenameSubmit={(newName) => handleRename(asset, newName)}
+              />
+            ))}
+          </>
+        )}
       </div>
 
       {ctxMenu && (
         <ContextMenu
           x={ctxMenu.x}
           y={ctxMenu.y}
-          items={buildMenuItems(ctxMenu.prefabName)}
+          items={buildMenuItems(ctxMenu.asset)}
           onClose={closeCtxMenu}
         />
       )}
@@ -229,40 +320,45 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
   );
 }
 
-// ─── PrefabItem — a single prefab entry in the list ─────────────────────────
+// ─── AssetItem — a single asset entry in the list ────────────────────────────
 
-interface PrefabItemProps {
-  name: string;
+interface AssetItemProps {
+  asset: AssetEntry;
   isActive: boolean;
   isDirty: boolean;
   isRenaming: boolean;
-  onOpen: (name: string) => void;
-  onContextMenu: (e: React.MouseEvent, name: string) => void;
+  onOpen: (asset: AssetEntry) => void;
+  onContextMenu: (e: React.MouseEvent, asset: AssetEntry) => void;
   onRenameSubmit: (newName: string) => void;
 }
 
-function PrefabItem({
-  name,
+function AssetItem({
+  asset,
   isActive,
   isDirty,
   isRenaming,
   onOpen,
   onContextMenu,
   onRenameSubmit,
-}: PrefabItemProps) {
+}: AssetItemProps) {
+  const icon = asset.type === "render-config" ? "\u25C9" : "\u25A0";
+  const iconClass = asset.type === "render-config"
+    ? "project-explorer-item-icon project-explorer-item-icon-rc"
+    : "project-explorer-item-icon";
+
   return (
     <div
       className={`project-explorer-item ${isActive ? "project-explorer-item-active" : ""}`}
-      onDoubleClick={() => onOpen(name)}
-      onContextMenu={(e) => onContextMenu(e, name)}
-      data-testid={`prefab-item-${name}`}
+      onDoubleClick={() => onOpen(asset)}
+      onContextMenu={(e) => onContextMenu(e, asset)}
+      data-testid={`asset-item-${asset.type}-${asset.name}`}
     >
-      <span className="project-explorer-item-icon">{"\u25A0"}</span>
+      <span className={iconClass}>{icon}</span>
       {isRenaming ? (
-        <InlineRenameInput initialValue={name} onSubmit={onRenameSubmit} />
+        <InlineRenameInput initialValue={asset.name} onSubmit={onRenameSubmit} />
       ) : (
         <span className="project-explorer-item-name">
-          {name}
+          {asset.name}
           {isDirty && <span className="project-explorer-dirty"> *</span>}
         </span>
       )}
@@ -297,13 +393,12 @@ function InlineRenameInput({
         if (e.key === "Enter") {
           onSubmit((e.target as HTMLInputElement).value);
         } else if (e.key === "Escape") {
-          onSubmit(initialValue); // cancel = keep old name
+          onSubmit(initialValue);
         }
       }}
       onBlur={(e) => onSubmit(e.target.value)}
       onClick={(e) => e.stopPropagation()}
-      data-testid="prefab-rename-input"
+      data-testid="asset-rename-input"
     />
   );
 }
-

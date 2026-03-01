@@ -894,3 +894,53 @@
   color: #ff00ff;
   text-shadow: none;
 }
+
+/* ─── Project Explorer — Add dropdown ─────────────────────────────────── */
+
+.project-explorer-add-wrapper {
+  position: relative;
+}
+
+.project-explorer-add-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 100;
+  background: #1a1a2e;
+  border: 1px solid #2a2a44;
+  border-radius: 4px;
+  padding: 2px 0;
+  min-width: 140px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+}
+
+.project-explorer-add-item {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  background: none;
+  border: none;
+  color: #aaaacc;
+  font-family: monospace;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  letter-spacing: 1px;
+}
+
+.project-explorer-add-item:hover {
+  background: rgba(255, 0, 255, 0.12);
+  color: #ff00ff;
+}
+
+.project-explorer-type-label {
+  font-size: 9px;
+  color: #666688;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 8px 10px 2px;
+}
+
+.project-explorer-item-icon-rc {
+  color: #ff00ff;
+}
