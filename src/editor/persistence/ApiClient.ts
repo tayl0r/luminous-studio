@@ -166,6 +166,7 @@ export interface AiStreamCallbacks {
   onChunk: (text: string) => void;
   onTool?: (tool: { name: string; input: Record<string, unknown> }) => void;
   onToolResult?: (result: { content: string; is_error: boolean }) => void;
+  onPrompt?: (text: string) => void;
 }
 
 /** Send a message to the Claude CLI backend via SSE streaming. */
@@ -173,13 +174,14 @@ export async function sendAiMessageStreaming(
   sessionId: string,
   message: string,
   isNew: boolean,
+  prefabName: string | undefined,
   callbacks: AiStreamCallbacks,
   signal?: AbortSignal,
 ): Promise<AiMessageResponse> {
   const res = await fetch("/api/ai/message", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionId, message, isNew }),
+    body: JSON.stringify({ sessionId, message, isNew, prefabName }),
     signal,
   });
   await assertOk(res);
@@ -210,7 +212,9 @@ export async function sendAiMessageStreaming(
       if (!event || !data) continue;
       try {
         const parsed = JSON.parse(data);
-        if (event === "chunk") {
+        if (event === "prompt") {
+          callbacks.onPrompt?.(parsed.text);
+        } else if (event === "chunk") {
           callbacks.onChunk(parsed.text);
         } else if (event === "tool") {
           callbacks.onTool?.(parsed);

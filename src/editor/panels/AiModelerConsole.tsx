@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { loadObject, sendAiMessageStreaming, getErrorMessage } from "../persistence/ApiClient";
 import { deserialize } from "../persistence/PrefabSerializer";
 import { useEditorStore } from "../EditorContext";
-import { buildSystemPrompt } from "./ai-modeler-prompt";
 
 // ─── AI Modeler Console ────────────────────────────────────────────────────────
 
@@ -11,6 +10,7 @@ interface AiMessage {
   text: string;
   streaming?: boolean;
   toolStatus?: string;
+  fullPrompt?: string;
 }
 
 const LS_SESSION_ID = "ai-modeler-session-id";
@@ -36,6 +36,7 @@ function loadMessages(): AiMessage[] {
       return parsed.slice(-MAX_MESSAGES).map((m: AiMessage) => ({
         role: m.role,
         text: m.text,
+        fullPrompt: m.fullPrompt,
       }));
     }
   } catch { /* ignore */ }
@@ -43,7 +44,11 @@ function loadMessages(): AiMessage[] {
 }
 
 function persistMessages(msgs: AiMessage[]): void {
-  const cleaned = msgs.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, text: m.text }));
+  const cleaned = msgs.slice(-MAX_MESSAGES).map((m) => ({
+    role: m.role,
+    text: m.text,
+    fullPrompt: m.fullPrompt,
+  }));
   localStorage.setItem(LS_MESSAGES, JSON.stringify(cleaned));
 }
 
@@ -62,6 +67,8 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const streamTextRef = useRef("");
+  const promptRef = useRef<string | undefined>(undefined);
+  const [promptModal, setPromptModal] = useState<string | null>(null);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -81,6 +88,10 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     if (!text || loading) return;
 
     const isNew = !localStorage.getItem(LS_SESSION_STARTED);
+    if (isNew && !store.currentPrefabName) {
+      setMessages((prev) => [...prev, { role: "error", text: "Open a prefab before using AI Modeler." }]);
+      return;
+    }
     const userMsg: AiMessage = { role: "user", text };
     const updated = [...messages, userMsg];
     setMessages(updated);
@@ -88,6 +99,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     setInput("");
     setLoading(true);
     streamTextRef.current = "";
+    promptRef.current = undefined;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -97,29 +109,27 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     setMessages([...updated, streamingMsg]);
 
     try {
-      // Prepend system prompt on the first message of a new session
-      let payload = text;
-      if (isNew) {
-        if (!store.currentPrefabName) {
-          const errMsg = "Open a prefab before using AI Modeler.";
-          const withError = [...updated, { role: "error" as const, text: errMsg }];
-          setMessages(withError);
-          persistMessages(withError);
-          setLoading(false);
-          return;
-        }
-        const systemPrompt = buildSystemPrompt(
-          store.currentPrefabName,
-          store.prefabTree,
-        );
-        payload = systemPrompt + "\n\n---\n\nUser request: " + text;
-      }
-
       const result = await sendAiMessageStreaming(
         sessionId,
-        payload,
+        text,
         isNew,
+        store.currentPrefabName ?? undefined,
         {
+          onPrompt: (promptText: string) => {
+            promptRef.current = promptText;
+            // Attach the full prompt to the user message
+            setMessages((prev) => {
+              const next = [...prev];
+              // Find the last user message (second to last, before streaming msg)
+              for (let j = next.length - 1; j >= 0; j--) {
+                if (next[j].role === "user") {
+                  next[j] = { ...next[j], fullPrompt: promptText };
+                  break;
+                }
+              }
+              return next;
+            });
+          },
           onChunk: (chunkText: string) => {
             streamTextRef.current = chunkText;
             setMessages((prev) => {
@@ -158,6 +168,13 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
       localStorage.setItem(LS_SESSION_STARTED, "true");
       const finalMsg: AiMessage = { role: "assistant", text: result.response };
       const withResponse = [...updated, finalMsg];
+      // Preserve fullPrompt on the user message
+      if (promptRef.current) {
+        const userIdx = withResponse.findIndex((m) => m === userMsg);
+        if (userIdx >= 0) {
+          withResponse[userIdx] = { ...withResponse[userIdx], fullPrompt: promptRef.current };
+        }
+      }
       setMessages(withResponse);
       persistMessages(withResponse);
 
@@ -232,6 +249,15 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
               >
                 {msg.role === "user" && <span className="ai-modeler-prompt">&gt; </span>}
                 {msg.text}
+                {msg.role === "user" && msg.fullPrompt && (
+                  <button
+                    className="ai-modeler-info-btn"
+                    onClick={() => setPromptModal(msg.fullPrompt!)}
+                    title="View full prompt"
+                  >
+                    i
+                  </button>
+                )}
                 {msg.streaming && <span className="ai-modeler-cursor" />}
                 {msg.toolStatus && (
                   <div className="ai-modeler-tool-status">{msg.toolStatus}</div>
@@ -266,6 +292,18 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
             </button>
           </div>
         </>
+      )}
+
+      {promptModal && (
+        <div className="ai-modeler-modal-overlay" onClick={() => setPromptModal(null)}>
+          <div className="ai-modeler-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ai-modeler-modal-header">
+              <span>FULL PROMPT</span>
+              <button className="ai-modeler-modal-close" onClick={() => setPromptModal(null)}>X</button>
+            </div>
+            <pre className="ai-modeler-modal-body">{promptModal}</pre>
+          </div>
+        </div>
       )}
     </div>
   );
