@@ -12,6 +12,7 @@ import { useEditorContext, useEditorStore } from "../EditorContext";
 import { bake } from "../persistence/BakingPipeline";
 import type { ToolMode } from "../store/EditorStore";
 import type { CameraPreset } from "../scene/EditorCamera";
+import { DEFAULT_RENDER_CONFIG } from "../persistence/RenderConfigSerializer";
 
 // ─── Viewport panel — hosts the Three.js renderer canvas ─────────────────────
 
@@ -168,14 +169,15 @@ export function ViewportPanel(props: IDockviewPanelProps) {
       if (activeTabRef.current !== "scene") return;
       editorCamera.update();
       selectionManager.tick();
-      // Apply active render config to bloom/fog
+      // Apply active render config to bloom/fog (reset to defaults when cleared)
       const rc = storeRef.current.activeRenderConfig;
-      if (rc && bloomPassRef.current) {
-        bloomPassRef.current.strength = rc.bloomStrength;
-        bloomPassRef.current.radius = rc.bloomRadius;
-        bloomPassRef.current.threshold = rc.bloomThreshold;
+      if (bloomPassRef.current) {
+        const cfg = rc ?? DEFAULT_RENDER_CONFIG;
+        bloomPassRef.current.strength = cfg.bloomStrength;
+        bloomPassRef.current.radius = cfg.bloomRadius;
+        bloomPassRef.current.threshold = cfg.bloomThreshold;
         const fog = editorScene.getScene().fog as THREE.FogExp2 | null;
-        if (fog) fog.density = rc.fogDensity;
+        if (fog) fog.density = cfg.fogDensity;
       }
       composer.render();
       // Render overlays on top without bloom (clear depth so they are never occluded)

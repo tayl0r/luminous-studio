@@ -154,7 +154,7 @@ export function ProjectExplorer(_props: IDockviewPanelProps) {
           store.setCurrentPrefabName(newName.trim());
         }
         if (asset.type === "render-config" && store.activeRenderConfigName === asset.name) {
-          store.activeRenderConfigName = newName.trim();
+          store.setActiveRenderConfigName(newName.trim());
         }
         await fetchAssets();
       } catch (e) {

@@ -717,6 +717,12 @@ export class EditorStore {
     }
   }
 
+  /** Update the active render config name (e.g. after a rename). Calls notify(). */
+  setActiveRenderConfigName(name: string): void {
+    this.activeRenderConfigName = name;
+    this.notify();
+  }
+
   /** Clear the active render config. */
   clearRenderConfig(): void {
     this.activeRenderConfig = null;
