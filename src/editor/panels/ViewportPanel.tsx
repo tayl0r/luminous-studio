@@ -290,12 +290,14 @@ export function ViewportPanel(props: IDockviewPanelProps) {
     function animate() {
       bakedFrameIdRef.current = requestAnimationFrame(animate);
       if (activeTabRef.current !== "baked") return;
-      // Apply active render config to baked bloom
+      // Apply active render config to baked bloom + fog
       if (bakedBloomPassRef.current) {
         const cfg = storeRef.current.activeRenderConfig ?? DEFAULT_RENDER_CONFIG;
         bakedBloomPassRef.current.strength = cfg.bloomStrength;
         bakedBloomPassRef.current.radius = cfg.bloomRadius;
         bakedBloomPassRef.current.threshold = cfg.bloomThreshold;
+        const fog = bakedSceneRef.current?.fog as THREE.FogExp2 | null;
+        if (fog) fog.density = cfg.fogDensity;
       }
       controls.update();
       composer.render();

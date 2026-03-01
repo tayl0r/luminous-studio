@@ -348,7 +348,7 @@ export class TransformSystem {
           node.transform.scale = [scl.x, scl.y, scl.z];
         }
       }
-      this.store.isDirty = true;
+      this.store.setDirty();
       this.store.notifyChange();
     } else {
       // Single select: write directly to PrefabNode (1 findNode + 1 notify instead of 3+3)
@@ -363,7 +363,7 @@ export class TransformSystem {
           node.transform.position = [pos.x, pos.y, pos.z];
           node.transform.rotation = [rot.x * RAD2DEG, rot.y * RAD2DEG, rot.z * RAD2DEG];
           node.transform.scale = [scl.x, scl.y, scl.z];
-          this.store.isDirty = true;
+          this.store.setDirty();
           this.store.notifyChange();
         }
       }

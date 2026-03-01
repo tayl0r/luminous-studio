@@ -573,7 +573,7 @@ function RenderConfigSection({ store }: { store: EditorStore }) {
   const handleChange = useCallback((partial: Partial<RenderConfig>) => {
     store.updateRenderConfig(partial);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => { store.saveRenderConfig(); }, 500);
+    debounceRef.current = setTimeout(() => { store.saveRenderConfig().catch(() => {}); }, 500);
   }, [store]);
 
   useEffect(() => {
