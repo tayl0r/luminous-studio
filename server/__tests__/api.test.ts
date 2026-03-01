@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, readdir, readFile, writeFile, rm } from "fs/promises";
 import { join } from "path";
 import { tmpdir } from "os";
@@ -134,8 +134,7 @@ describe("API Plugin", () => {
     mw = await getMiddleware();
   });
 
-  afterAll(async () => {
-    // Clean up any remaining temp directories
+  afterEach(async () => {
     if (tmpRoot) {
       await rm(tmpRoot, { recursive: true, force: true }).catch(() => {});
     }
