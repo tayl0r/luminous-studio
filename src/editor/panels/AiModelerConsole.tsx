@@ -5,6 +5,11 @@ import { useEditorStore } from "../EditorContext";
 
 // ─── AI Modeler Console ────────────────────────────────────────────────────────
 
+interface ToolCall {
+  name: string;
+  inputText: string;
+}
+
 interface AiMessage {
   role: "user" | "assistant" | "error";
   text: string;
@@ -14,6 +19,7 @@ interface AiMessage {
   thinkingText?: string;
   toolName?: string;
   toolInputText?: string;
+  toolCalls?: ToolCall[];
 }
 
 const LS_SESSION_ID = "ai-modeler-session-id";
@@ -72,17 +78,23 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
   const streamTextRef = useRef("");
   const promptRef = useRef<string | undefined>(undefined);
   const thinkingRef = useRef<string | undefined>(undefined);
-  const toolNameRef = useRef<string | undefined>(undefined);
-  const toolInputRef = useRef<string | undefined>(undefined);
+  const toolCallsRef = useRef<ToolCall[]>([]);
   const [promptModal, setPromptModal] = useState<string | null>(null);
   const [detailModal, setDetailModal] = useState<{
     title: string;
     messageIndex: number;
-    field: "thinkingText" | "toolInputText";
+    field: "thinkingText" | "toolCall";
+    toolCallIndex?: number;
   } | null>(null);
   const modalBodyRef = useRef<HTMLPreElement>(null);
   const detailModalBody = detailModal
-    ? (messages[detailModal.messageIndex]?.[detailModal.field] || "(no content)")
+    ? detailModal.field === "thinkingText"
+      ? (messages[detailModal.messageIndex]?.thinkingText || "(no content)")
+      : detailModal.field === "toolCall" && detailModal.toolCallIndex !== undefined
+        ? (messages[detailModal.messageIndex]?.toolCalls?.[detailModal.toolCallIndex]?.inputText
+          ?? messages[detailModal.messageIndex]?.toolInputText
+          ?? "(no content)")
+        : "(no content)"
     : null;
 
   // Auto-scroll to bottom on new messages
@@ -126,8 +138,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
     streamTextRef.current = "";
     promptRef.current = undefined;
     thinkingRef.current = undefined;
-    toolNameRef.current = undefined;
-    toolInputRef.current = undefined;
+    toolCallsRef.current = [];
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -181,8 +192,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
             });
           },
           onTool: (tool) => {
-            toolNameRef.current = tool.name;
-            toolInputRef.current = "";
+            toolCallsRef.current = [...toolCallsRef.current, { name: tool.name, inputText: "" }];
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
@@ -192,18 +202,22 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
                   toolStatus: `Using ${tool.name}...`,
                   toolName: tool.name,
                   toolInputText: "",
+                  toolCalls: [...toolCallsRef.current],
                 };
               }
               return next;
             });
           },
           onToolInput: (json: string) => {
-            toolInputRef.current = json;
+            const calls = toolCallsRef.current;
+            if (calls.length > 0) {
+              calls[calls.length - 1] = { ...calls[calls.length - 1], inputText: json };
+            }
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
               if (last && last.streaming) {
-                next[next.length - 1] = { ...last, toolInputText: json };
+                next[next.length - 1] = { ...last, toolInputText: json, toolCalls: [...calls] };
               }
               return next;
             });
@@ -227,8 +241,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
         role: "assistant",
         text: result.response,
         thinkingText: thinkingRef.current,
-        toolName: toolNameRef.current,
-        toolInputText: toolInputRef.current,
+        toolCalls: toolCallsRef.current.length > 0 ? [...toolCallsRef.current] : undefined,
       };
       const withResponse = [...updated, finalMsg];
       if (promptRef.current) {
@@ -335,16 +348,7 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
                     </button>
                   </div>
                 )}
-                {!msg.streaming && msg.thinkingText && (
-                  <button
-                    className="ai-modeler-info-btn"
-                    onClick={() => setDetailModal({ title: "THINKING", messageIndex: i, field: "thinkingText" })}
-                    title="View thinking"
-                  >
-                    i
-                  </button>
-                )}
-                {msg.toolStatus && (
+                {msg.streaming && msg.toolStatus && (
                   <div className="ai-modeler-tool-status">
                     {msg.toolStatus}
                     <button
@@ -352,7 +356,8 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
                       onClick={() => setDetailModal({
                         title: `TOOL: ${msg.toolName ?? "unknown"}`,
                         messageIndex: i,
-                        field: "toolInputText",
+                        field: "toolCall",
+                        toolCallIndex: (msg.toolCalls?.length ?? 1) - 1,
                       })}
                       title="View tool input"
                     >
@@ -360,6 +365,35 @@ export function AiModelerConsole({ expanded, onToggle }: AiModelerConsoleProps) 
                     </button>
                   </div>
                 )}
+                {!msg.streaming && msg.thinkingText && (
+                  <div className="ai-modeler-tool-status">
+                    thought
+                    <button
+                      className="ai-modeler-info-btn"
+                      onClick={() => setDetailModal({ title: "THINKING", messageIndex: i, field: "thinkingText" })}
+                      title="View thinking"
+                    >
+                      i
+                    </button>
+                  </div>
+                )}
+                {!msg.streaming && msg.toolCalls?.map((tc, tci) => (
+                  <div key={tci} className="ai-modeler-tool-status">
+                    used {tc.name}
+                    <button
+                      className="ai-modeler-info-btn"
+                      onClick={() => setDetailModal({
+                        title: `TOOL: ${tc.name}`,
+                        messageIndex: i,
+                        field: "toolCall",
+                        toolCallIndex: tci,
+                      })}
+                      title="View tool input"
+                    >
+                      i
+                    </button>
+                  </div>
+                ))}
               </div>
             ))}
             {loading && !messages.some((m) => m.streaming) && (
