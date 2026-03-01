@@ -7,6 +7,9 @@ import { UndoManager } from "./UndoManager";
 import type { ICommand } from "../commands/ICommand";
 import { serialize } from "../persistence/PrefabSerializer";
 import * as ApiClient from "../persistence/ApiClient";
+import { deserializeRenderConfig, serializeRenderConfig } from "../persistence/RenderConfigSerializer";
+import type { RenderConfig } from "../persistence/RenderConfigSerializer";
+export type { RenderConfig };
 
 // ─── EditorStore — central state for the prefab hierarchy ───────────────────
 
@@ -46,6 +49,12 @@ export class EditorStore {
 
   /** True while a save operation is in-flight. */
   isSaving: boolean = false;
+
+  /** Active render config data. */
+  activeRenderConfig: RenderConfig | null = null;
+
+  /** Name of the active render config. */
+  activeRenderConfigName: string | null = null;
 
   /** Subscription listeners (for useSyncExternalStore). */
   private listeners: Set<StoreListener> = new Set();
@@ -677,5 +686,41 @@ export class EditorStore {
       this.notify();
       return false;
     }
+  }
+
+  // ─── Render Config ──────────────────────────────────────────────────────
+
+  /** Load a render config as the active config. Validates and normalizes the data. */
+  loadRenderConfig(name: string, data: unknown): void {
+    this.activeRenderConfig = deserializeRenderConfig(data);
+    this.activeRenderConfigName = name;
+    this.notify();
+  }
+
+  /** Update one or more fields of the active render config. */
+  updateRenderConfig(partial: Partial<RenderConfig>): void {
+    if (!this.activeRenderConfig) return;
+    Object.assign(this.activeRenderConfig, partial);
+    this.notify();
+  }
+
+  /** Save the active render config to the server. */
+  async saveRenderConfig(): Promise<boolean> {
+    if (!this.activeRenderConfigName || !this.activeRenderConfig) return false;
+    try {
+      const data = serializeRenderConfig(this.activeRenderConfig);
+      await ApiClient.saveObject("render-config", this.activeRenderConfigName, data);
+      return true;
+    } catch (e) {
+      console.error("Failed to save render config:", e);
+      return false;
+    }
+  }
+
+  /** Clear the active render config. */
+  clearRenderConfig(): void {
+    this.activeRenderConfig = null;
+    this.activeRenderConfigName = null;
+    this.notify();
   }
 }
