@@ -100,3 +100,20 @@ src/editor/                 # Editor code — React UI + plain TS systems
 - Geometry param changes require dispose + rebuild (see `updateGeometryParam`)
 - TransformSystem captures before-state on drag start, creates command on drag end
 - `PrefabSerializer` is pure functions with no Three.js dependency — object creation delegated to store/factory
+
+## Dev Server Ports
+
+This project is managed by Catalyst Agent. Dev server ports are defined in
+`PORTS.LOCAL.md` (auto-generated per worktree from `PORTS.md`). The server is
+started via `start.local.sh` (auto-generated from `start.sh`).
+
+**Template variables:** Use `__PORT_N__` (double underscores, integer N) in
+`PORTS.md` and `start.sh` as port placeholders. These are replaced with real
+port numbers (range 3000-5000) when a worktree is created. The regex used is
+`/__PORT_(\d+)__/g`.
+
+**Rules:**
+- Edit `PORTS.md` and `start.sh` (templates with `__PORT_N__` variables)
+- Do NOT edit `PORTS.LOCAL.md` or `start.local.sh` (generated, gitignored)
+- If you need more ports, add `__PORT_N__` entries to both `PORTS.md` and `start.sh`
+- Port numbers are sequentially numbered starting from 1 (`__PORT_1__`, `__PORT_2__`, etc.)
