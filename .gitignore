@@ -3,3 +3,5 @@ dist/
 .claude/worktrees/
 data/prefabs/*.json
 data/prefabs/baked/*.glb
+start.local.sh
+PORTS.LOCAL.md
